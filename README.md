@@ -88,8 +88,8 @@ unless a `def-lang` alias is there already). Open a new terminal to use it.
 - **Find All References** (Shift+F12, or right-click → Find All References) on a
   phrase, variable, entry name or HTML reference lists every use of it in the
   workspace's `.def` files and linked libraries, including the definition itself.
-  A def is matched by its fixed words, so a longer phrase that contains them is
-  listed too.
+  The longest phrase that fits decides which def a use belongs to, as it does when
+  the program runs: `take the settings again` is not a use of `take the settings`.
 - **Underlines** on hover show how a line is read: a def's fixed words solid, the
   parts that fill its arguments dashed.
 - **IntelliSense** offers the phrases a file's program can see, with Tab between the

@@ -31,6 +31,23 @@ test('a def: its definition and every use of its fixed words', () => {
     'start the website with the settings in');
 });
 
+test('two defs with almost the same name do not share references', () => {
+  const indexes = indexFiles([
+    ['main.def', [
+      'def take the settings',
+      '    say "first"',
+      'def take the settings again',
+      '    say "second"',
+      'take the settings',
+      'take the settings again',
+      'take the settings, or if that fails, say "oops"',
+    ].join('\n')],
+  ]);
+  const lines = def => lib.referencesForPhrase(def, indexes).map(r => r.line + 1);
+  assert.deepEqual(lines(indexes[0].defs.find(d => d.pattern === 'take the settings')), [1, 5, 7]);
+  assert.deepEqual(lines(indexes[0].defs.find(d => d.pattern === 'take the settings again')), [3, 6]);
+});
+
 test('a variable: where it gets its value and where it is used', () => {
   const indexes = indexFiles([
     ['main.def', ['shared port is 8000', 'say port', 'port is 9000', '// port is a comment'].join('\n')],

@@ -551,14 +551,23 @@ const wordPattern = name => new RegExp('(?<![\\p{L}\\p{N}_])' + escapeRegex(name
 
 const isDefLangLine = (index, n) => !index.commentLines.has(n) && !index.pythonLines.has(n) && !index.htmlLines.has(n);
 
+// Two defs can share almost all their words (`take the settings`, `take the settings
+// again`). The engine reads a line by the longest phrase that fits, so a use belongs
+// to that phrase's def, not to a shorter def whose words it happens to contain.
+const defIdentity = def => def.file + ':' + (def.group ?? def.line);
+
 // Every use of a def: its fixed words on any def-lang line, in any file. Greedy and
 // lazy arguments can find the same use twice, hence uniqueLocations().
 function referencesForPhrase(def, indexes) {
   const found = [];
+  const phraseCache = new Map();
   for (const index of indexes) {
     index.lines.forEach((line, n) => {
       if (!isDefLangLine(index, n)) return;
       const masked = maskStrings(line);
+      const key = index.file + ':' + n;
+      if (!phraseCache.has(key)) phraseCache.set(key, allPhrases(masked, indexes));
+      const phrases = phraseCache.get(key);
       for (const m of matches(masked, def)) {
         if (!m[0]) break;
         let start = m.index;
@@ -576,6 +585,8 @@ function referencesForPhrase(def, indexes) {
             end = Math.max(...fixed.map(s => s[1]));
           }
         }
+        const covering = phrases.find(p => p.start <= start && end <= p.end);
+        if (covering && defIdentity(covering.def) !== defIdentity(def)) continue;
         found.push({ file: index.file, line: n, start, end });
       }
     });
