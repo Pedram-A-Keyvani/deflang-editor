@@ -138,6 +138,18 @@ function lineRange(all, file, line) {
   return new vscode.Range(line, 0, line, all.find(i => i.file === file).lines[line].length);
 }
 
+// The symbol under the cursor, as found by lookup(), and every place it is used.
+function referencesOf(found, file) {
+  if (found.html && found.html.kind !== 'language') return lib.referencesForHtml(found.html, file, found.all);
+  if (found.hits) {
+    const hit = found.hits[0];
+    return hit.pattern === undefined ? lib.referencesForWord(hit.name, found.all)
+      : lib.referencesForPhrase(hit, found.all);
+  }
+  if (found.found) return lib.referencesForVariable(found.name, file, found.all);
+  return [];
+}
+
 // Any error in a provider goes to the panel instead of failing silently.
 function logged(name, provide) {
   return async (...args) => {
@@ -237,6 +249,16 @@ function activate(context) {
         const target = lineRange(found.all, file, line);
         return { originSelectionRange: found.range, targetUri: vscode.Uri.file(file), targetRange: target, targetSelectionRange: target };
       });
+    }),
+  }));
+
+  context.subscriptions.push(vscode.languages.registerReferenceProvider(withTemplates, {
+    provideReferences: logged('Find All References', async (document, position) => {
+      const found = await lookup(document, position);
+      if (!found) return [];
+      return referencesOf(found, document.uri.fsPath).map(ref =>
+        new vscode.Location(vscode.Uri.file(ref.file),
+          new vscode.Range(ref.line, ref.start, ref.line, ref.end)));
     }),
   }));
 

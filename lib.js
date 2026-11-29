@@ -525,6 +525,150 @@ function findVariable(word, currentFile, indexes) {
   return null;
 }
 
+// ---- Find All References
+// A reference is { file, line, start, end }, with 0-based lines and columns. The
+// definitions' own lines count as references too, like VS Code's declarations do.
+
+function locationAt(index, line, text) {
+  const source = index.lines[line] || '';
+  const start = Math.max(0, source.indexOf(text));
+  return { file: index.file, line, start, end: start + text.length };
+}
+
+function uniqueLocations(found) {
+  const seen = new Set();
+  return found
+    .filter(ref => {
+      const key = ref.file + ':' + ref.line + ':' + ref.start + ':' + ref.end;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line || a.start - b.start);
+}
+
+const wordPattern = name => new RegExp('(?<![\\p{L}\\p{N}_])' + escapeRegex(name) + '(?![\\p{L}\\p{N}_])', 'gdu');
+
+const isDefLangLine = (index, n) => !index.commentLines.has(n) && !index.pythonLines.has(n) && !index.htmlLines.has(n);
+
+// Every use of a def: its fixed words on any def-lang line, in any file. Greedy and
+// lazy arguments can find the same use twice, hence uniqueLocations().
+function referencesForPhrase(def, indexes) {
+  const found = [];
+  for (const index of indexes) {
+    index.lines.forEach((line, n) => {
+      if (!isDefLangLine(index, n)) return;
+      const masked = maskStrings(line);
+      for (const m of matches(masked, def)) {
+        if (!m[0]) break;
+        let start = m.index;
+        let end = start + m[0].length;
+        // the fixed words, not the parts that fill the arguments (a def line starts
+        // with its language, which isn't part of the pattern)
+        if (def.keywords && m.indices.groups) {
+          const fixed = [];
+          for (let k = 0; k < def.keywords; k++) {
+            const span = m.indices.groups['k' + k];
+            if (span) fixed.push(span);
+          }
+          if (fixed.length) {
+            start = Math.min(...fixed.map(s => s[0]));
+            end = Math.max(...fixed.map(s => s[1]));
+          }
+        }
+        found.push({ file: index.file, line: n, start, end });
+      }
+    });
+  }
+  return uniqueLocations(found);
+}
+
+// Where a variable is named: where it gets its value and every line that uses it.
+function referencesForVariable(name, currentFile, indexes) {
+  const found = [];
+  const declaration = findVariable(name, currentFile, indexes);
+  if (declaration) {
+    const index = indexes.find(i => i.file === declaration.file);
+    if (index) found.push(locationAt(index, declaration.line, name));
+  }
+  const phraseCache = new Map();
+  for (const index of indexes) {
+    index.lines.forEach((line, n) => {
+      if (!isDefLangLine(index, n)) return;
+      const key = index.file + ':' + n;
+      if (!phraseCache.has(key)) phraseCache.set(key, phrasesIn(line, indexes).map(([start, end]) => [start, end]));
+      const phrases = phraseCache.get(key);
+      for (const m of maskStrings(line).matchAll(wordPattern(name))) {
+        const start = m.index;
+        const end = start + m[0].length;
+        if (phrases.some(([from, to]) => start < to && from < end)) continue;
+        found.push({ file: index.file, line: n, start, end });
+      }
+    });
+  }
+  return uniqueLocations(found);
+}
+
+// Where an entry's name is written: its declaration and its uses (a modifier in
+// front of a line, a flag in brackets, a statement at the start of a line, ...).
+function referencesForWord(name, indexes) {
+  const found = [];
+  for (const index of indexes) {
+    index.lines.forEach((line, n) => {
+      if (!isDefLangLine(index, n)) return;
+      for (const m of maskStrings(line).matchAll(wordPattern(name))) {
+        found.push({ file: index.file, line: n, start: m.index, end: m.index + m[0].length });
+      }
+    });
+  }
+  return uniqueLocations(found);
+}
+
+// Where an HTML reference is written, plus the def, variable or route it names.
+function referencesForHtml(reference, currentFile, indexes) {
+  const home = packageFolder(currentFile);
+  const files = home ? indexes.filter(index => index.file.startsWith(home + path.sep)) : indexes;
+  const found = [];
+  const patterns = {
+    field: /\{(\w+)\}/g,
+    api: /\b(?:api|loads)="([^"]*)"/g,
+    view: /\bhref="(\/[^"]*)"/g,
+    def: /(?<![\w-])def="([^"]+)"/g,
+  };
+  const pattern = patterns[reference.kind];
+  if (pattern) for (const index of files) {
+    for (const n of index.htmlLines.keys()) {
+      const line = index.lines[n];
+      for (const m of line.matchAll(pattern)) {
+        if (m[1] !== reference.value) continue;
+        const start = m.index + m[0].indexOf(m[1]);
+        found.push({ file: index.file, line: n, start, end: start + m[1].length });
+      }
+    }
+  }
+  const add = (file, line, text) => {
+    const index = indexes.find(i => i.file === file);
+    if (index) found.push(locationAt(index, line, text));
+  };
+  if (reference.kind === 'field') {
+    const variable = findVariable(reference.value, currentFile, indexes);
+    if (variable) add(variable.file, variable.line, reference.value);
+    else {
+      const def = findDefinitions(reference.value, 0, indexes)[0];
+      if (def) add(def.file, def.line, reference.value);
+    }
+    for (const route of apiRoutes(indexes)) if (route.names.includes(reference.value)) add(route.file, route.line, reference.value);
+  } else if (reference.kind === 'api') {
+    for (const route of apiRoutes(indexes)) if (route.path === reference.value) add(route.file, route.line, route.path);
+  } else if (reference.kind === 'view') {
+    for (const view of viewPaths(indexes)) if (view.path === reference.value) add(view.file, view.line, view.path);
+  } else if (reference.kind === 'def') {
+    const def = findDefinitions(reference.value, 0, indexes)[0];
+    if (def) add(def.file, def.line, reference.value);
+  }
+  return uniqueLocations(found);
+}
+
 // `use def/web`: next to the file, then each folder above it (like the engine:
 // the file's folder, the program's folder, the project folder).
 function resolveImport(name, fromFile) {
@@ -1502,4 +1646,5 @@ module.exports = {
   packageFolder, programFolder, libraryFolder, linkedFolders, listedLibraries, globalFolder, resolveImport, visibleIndexes, templateExpressionAt, wordAt, phrasesIn, defOrder, orderStarts, structureAt,
   completionsAt, defSnippet, patternParts, importNames, formatText, formatTextWith, bodyLanguageAt,
   variableNames, variablesIn, languageNames, findLanguage, isComment, apiRoutes, viewPaths, htmlReferenceAt, resolveHtmlReference,
+  referencesForPhrase, referencesForVariable, referencesForWord, referencesForHtml,
 };
