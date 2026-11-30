@@ -7,7 +7,8 @@ import zipfile
 from pathlib import Path
 
 HERE = Path(__file__).parent
-FILES = ["package.json", "language-configuration.json", "syntaxes/def.tmLanguage.json", "README.md",
+FILES = ["package.json", "language-configuration.json", "toml-language-configuration.json",
+         "syntaxes/def.tmLanguage.json", "syntaxes/toml.tmLanguage.json", "README.md",
          "extension.js", "lib.js", "palette.json"]
 
 package = json.loads((HERE / "package.json").read_text())

@@ -40,6 +40,9 @@
       "include": "#hook-yaml-line"
     },
     {
+      "include": "#hook-toml-line"
+    },
+    {
       "include": "#python-def"
     },
     {
@@ -71,6 +74,9 @@
     },
     {
       "include": "#yaml-def"
+    },
+    {
+      "include": "#toml-def"
     },
     {
       "include": "#def"
@@ -116,7 +122,7 @@
     },
     "python-def": {
       "name": "meta.def.python.def",
-      "begin": "^(def)\\s+(?=(?:(?:as\\s+written|regex|python|html|css|javascript|js|sql|markdown|json|shell|bash|yaml)\\s+)*python\\s)((?:(?:as\\s+written|regex|python|html|css|javascript|js|sql|markdown|json|shell|bash|yaml)\\s+)+)(.*)$",
+      "begin": "^(def)\\s+(?=(?:(?:as\\s+written|regex|python|html|css|javascript|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)*python\\s)((?:(?:as\\s+written|regex|python|html|css|javascript|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)+)(.*)$",
       "beginCaptures": {
         "1": {
           "name": "storage.type.def.def"
@@ -152,7 +158,7 @@
     },
     "html-def": {
       "name": "meta.def.html.def",
-      "begin": "^(def)\\s+(?=(?:(?:as\\s+written|regex|python|html|css|javascript|js|sql|markdown|json|shell|bash|yaml)\\s+)*html\\s)((?:(?:as\\s+written|regex|python|html|css|javascript|js|sql|markdown|json|shell|bash|yaml)\\s+)+)(.*)$",
+      "begin": "^(def)\\s+(?=(?:(?:as\\s+written|regex|python|html|css|javascript|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)*html\\s)((?:(?:as\\s+written|regex|python|html|css|javascript|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)+)(.*)$",
       "beginCaptures": {
         "1": {
           "name": "storage.type.def.def"
@@ -211,7 +217,7 @@
     },
     "css-def": {
       "name": "meta.def.css.def",
-      "begin": "^(def)\\s+(?=(?:(?:as\\s+written|regex|python|html|css|javascript|js|sql|markdown|json|shell|bash|yaml)\\s+)*css\\s)((?:(?:as\\s+written|regex|python|html|css|javascript|js|sql|markdown|json|shell|bash|yaml)\\s+)+)(.*)$",
+      "begin": "^(def)\\s+(?=(?:(?:as\\s+written|regex|python|html|css|javascript|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)*css\\s)((?:(?:as\\s+written|regex|python|html|css|javascript|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)+)(.*)$",
       "beginCaptures": {
         "1": {
           "name": "storage.type.def.def"
@@ -247,7 +253,7 @@
     },
     "javascript-def": {
       "name": "meta.def.javascript.def",
-      "begin": "^(def)\\s+(?=(?:(?:as\\s+written|regex|python|html|css|javascript|js|sql|markdown|json|shell|bash|yaml)\\s+)*javascript\\s)((?:(?:as\\s+written|regex|python|html|css|javascript|js|sql|markdown|json|shell|bash|yaml)\\s+)+)(.*)$",
+      "begin": "^(def)\\s+(?=(?:(?:as\\s+written|regex|python|html|css|javascript|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)*javascript\\s)((?:(?:as\\s+written|regex|python|html|css|javascript|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)+)(.*)$",
       "beginCaptures": {
         "1": {
           "name": "storage.type.def.def"
@@ -283,7 +289,7 @@
     },
     "js-def": {
       "name": "meta.def.js.def",
-      "begin": "^(def)\\s+(?=(?:(?:as\\s+written|regex|python|html|css|javascript|js|sql|markdown|json|shell|bash|yaml)\\s+)*js\\s)((?:(?:as\\s+written|regex|python|html|css|javascript|js|sql|markdown|json|shell|bash|yaml)\\s+)+)(.*)$",
+      "begin": "^(def)\\s+(?=(?:(?:as\\s+written|regex|python|html|css|javascript|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)*js\\s)((?:(?:as\\s+written|regex|python|html|css|javascript|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)+)(.*)$",
       "beginCaptures": {
         "1": {
           "name": "storage.type.def.def"
@@ -319,7 +325,7 @@
     },
     "sql-def": {
       "name": "meta.def.sql.def",
-      "begin": "^(def)\\s+(?=(?:(?:as\\s+written|regex|python|html|css|javascript|js|sql|markdown|json|shell|bash|yaml)\\s+)*sql\\s)((?:(?:as\\s+written|regex|python|html|css|javascript|js|sql|markdown|json|shell|bash|yaml)\\s+)+)(.*)$",
+      "begin": "^(def)\\s+(?=(?:(?:as\\s+written|regex|python|html|css|javascript|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)*sql\\s)((?:(?:as\\s+written|regex|python|html|css|javascript|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)+)(.*)$",
       "beginCaptures": {
         "1": {
           "name": "storage.type.def.def"
@@ -355,7 +361,7 @@
     },
     "markdown-def": {
       "name": "meta.def.markdown.def",
-      "begin": "^(def)\\s+(?=(?:(?:as\\s+written|regex|python|html|css|javascript|js|sql|markdown|json|shell|bash|yaml)\\s+)*markdown\\s)((?:(?:as\\s+written|regex|python|html|css|javascript|js|sql|markdown|json|shell|bash|yaml)\\s+)+)(.*)$",
+      "begin": "^(def)\\s+(?=(?:(?:as\\s+written|regex|python|html|css|javascript|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)*markdown\\s)((?:(?:as\\s+written|regex|python|html|css|javascript|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)+)(.*)$",
       "beginCaptures": {
         "1": {
           "name": "storage.type.def.def"
@@ -391,7 +397,7 @@
     },
     "json-def": {
       "name": "meta.def.json.def",
-      "begin": "^(def)\\s+(?=(?:(?:as\\s+written|regex|python|html|css|javascript|js|sql|markdown|json|shell|bash|yaml)\\s+)*json\\s)((?:(?:as\\s+written|regex|python|html|css|javascript|js|sql|markdown|json|shell|bash|yaml)\\s+)+)(.*)$",
+      "begin": "^(def)\\s+(?=(?:(?:as\\s+written|regex|python|html|css|javascript|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)*json\\s)((?:(?:as\\s+written|regex|python|html|css|javascript|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)+)(.*)$",
       "beginCaptures": {
         "1": {
           "name": "storage.type.def.def"
@@ -427,7 +433,7 @@
     },
     "shell-def": {
       "name": "meta.def.shell.def",
-      "begin": "^(def)\\s+(?=(?:(?:as\\s+written|regex|python|html|css|javascript|js|sql|markdown|json|shell|bash|yaml)\\s+)*shell\\s)((?:(?:as\\s+written|regex|python|html|css|javascript|js|sql|markdown|json|shell|bash|yaml)\\s+)+)(.*)$",
+      "begin": "^(def)\\s+(?=(?:(?:as\\s+written|regex|python|html|css|javascript|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)*shell\\s)((?:(?:as\\s+written|regex|python|html|css|javascript|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)+)(.*)$",
       "beginCaptures": {
         "1": {
           "name": "storage.type.def.def"
@@ -463,7 +469,7 @@
     },
     "bash-def": {
       "name": "meta.def.bash.def",
-      "begin": "^(def)\\s+(?=(?:(?:as\\s+written|regex|python|html|css|javascript|js|sql|markdown|json|shell|bash|yaml)\\s+)*bash\\s)((?:(?:as\\s+written|regex|python|html|css|javascript|js|sql|markdown|json|shell|bash|yaml)\\s+)+)(.*)$",
+      "begin": "^(def)\\s+(?=(?:(?:as\\s+written|regex|python|html|css|javascript|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)*bash\\s)((?:(?:as\\s+written|regex|python|html|css|javascript|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)+)(.*)$",
       "beginCaptures": {
         "1": {
           "name": "storage.type.def.def"
@@ -499,7 +505,7 @@
     },
     "yaml-def": {
       "name": "meta.def.yaml.def",
-      "begin": "^(def)\\s+(?=(?:(?:as\\s+written|regex|python|html|css|javascript|js|sql|markdown|json|shell|bash|yaml)\\s+)*yaml\\s)((?:(?:as\\s+written|regex|python|html|css|javascript|js|sql|markdown|json|shell|bash|yaml)\\s+)+)(.*)$",
+      "begin": "^(def)\\s+(?=(?:(?:as\\s+written|regex|python|html|css|javascript|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)*yaml\\s)((?:(?:as\\s+written|regex|python|html|css|javascript|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)+)(.*)$",
       "beginCaptures": {
         "1": {
           "name": "storage.type.def.def"
@@ -528,6 +534,42 @@
           "patterns": [
             {
               "include": "source.yaml"
+            }
+          ]
+        }
+      ]
+    },
+    "toml-def": {
+      "name": "meta.def.toml.def",
+      "begin": "^(def)\\s+(?=(?:(?:as\\s+written|regex|python|html|css|javascript|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)*toml\\s)((?:(?:as\\s+written|regex|python|html|css|javascript|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)+)(.*)$",
+      "beginCaptures": {
+        "1": {
+          "name": "storage.type.def.def"
+        },
+        "2": {
+          "patterns": [
+            {
+              "include": "#flags"
+            }
+          ]
+        },
+        "3": {
+          "patterns": [
+            {
+              "include": "#pattern"
+            }
+          ]
+        }
+      },
+      "end": "^(?=\\S)",
+      "patterns": [
+        {
+          "name": "meta.embedded.block.toml",
+          "begin": "^(?=[ \\t])",
+          "end": "^(?=\\S)",
+          "patterns": [
+            {
+              "include": "source.toml"
             }
           ]
         }
@@ -974,8 +1016,46 @@
         }
       ]
     },
+    "hook-toml-line": {
+      "name": "meta.hook.toml.def",
+      "begin": "^(\\s*)(hook)\\s+((?:file|line|define|call|body|scope))\\s+((?:start|end|error))\\s+in\\s+(toml)(\\[[^\\]]*\\])?\\s*$",
+      "beginCaptures": {
+        "2": {
+          "name": "storage.type.def.def"
+        },
+        "3": {
+          "name": "keyword.control.def"
+        },
+        "4": {
+          "name": "keyword.control.def"
+        },
+        "5": {
+          "name": "storage.modifier.def"
+        },
+        "6": {
+          "patterns": [
+            {
+              "include": "#flags"
+            }
+          ]
+        }
+      },
+      "end": "^(?=\\1\\S|\\S)",
+      "patterns": [
+        {
+          "name": "meta.embedded.block.toml",
+          "begin": "^(?=[ \\t])",
+          "end": "^(?=\\S)",
+          "patterns": [
+            {
+              "include": "source.toml"
+            }
+          ]
+        }
+      ]
+    },
     "def": {
-      "match": "^(def)\\s+((?:(?:as\\s+written|regex|python|html|css|javascript|js|sql|markdown|json|shell|bash|yaml)\\s+)*)(.*)$",
+      "match": "^(def)\\s+((?:(?:as\\s+written|regex|python|html|css|javascript|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)*)(.*)$",
       "captures": {
         "1": {
           "name": "storage.type.def.def"
@@ -1004,7 +1084,7 @@
         },
         {
           "name": "storage.modifier.def",
-          "match": "regex|python|html|css|javascript|js|sql|markdown|json|shell|bash|yaml"
+          "match": "regex|python|html|css|javascript|js|sql|markdown|json|shell|bash|yaml|toml"
         }
       ]
     },

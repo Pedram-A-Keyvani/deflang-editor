@@ -1,0 +1,105 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "TOML",
+  "scopeName": "source.toml",
+  "patterns": [
+    { "include": "#comment" },
+    { "include": "#table" },
+    { "include": "#key-value" },
+    { "include": "#value" }
+  ],
+  "repository": {
+    "comment": {
+      "name": "comment.line.number-sign.toml",
+      "match": "#.*$"
+    },
+    "table": {
+      "name": "meta.table.toml",
+      "begin": "^\\s*(\\[\\[?)(?=.)",
+      "end": "(\\]\\]?)\\s*(?=#|$)",
+      "beginCaptures": {
+        "1": { "name": "punctuation.definition.table.begin.toml" }
+      },
+      "endCaptures": {
+        "1": { "name": "punctuation.definition.table.end.toml" }
+      },
+      "patterns": [
+        { "include": "#string" },
+        { "name": "entity.name.section.toml", "match": "[^.\\s\\[\\]]+" },
+        { "name": "punctuation.accessor.toml", "match": "\\." }
+      ]
+    },
+    "key-value": {
+      "name": "meta.assignment.toml",
+      "match": "^([ \\t]*)([^#=\\s][^=]*?)([ \\t]*)(=)",
+      "captures": {
+        "2": {
+          "name": "meta.key.toml",
+          "patterns": [
+            { "include": "#string" },
+            { "name": "punctuation.accessor.toml", "match": "\\." },
+            { "name": "entity.name.key.toml", "match": "[^.\\s]+" }
+          ]
+        },
+        "4": { "name": "keyword.operator.assignment.toml" }
+      }
+    },
+    "value": {
+      "patterns": [
+        { "include": "#string" },
+        {
+          "name": "constant.language.boolean.toml",
+          "match": "\\b(?:true|false)\\b"
+        },
+        {
+          "name": "constant.other.datetime.toml",
+          "match": "\\b[0-9]{4}-[0-9]{2}-[0-9]{2}(?:[Tt ]?[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]+)?(?:[Zz]|[+-][0-9]{2}:[0-9]{2})?)?\\b"
+        },
+        {
+          "name": "constant.numeric.toml",
+          "match": "(?<![\\w.])[+-]?(?:0x[0-9A-Fa-f](?:_?[0-9A-Fa-f])*|0o[0-7](?:_?[0-7])*|0b[01](?:_?[01])*|(?:[0-9](?:_?[0-9])*)(?:\\.[0-9](?:_?[0-9])*)?(?:[eE][+-]?[0-9](?:_?[0-9])*)?|inf|nan)\\b"
+        },
+        { "name": "punctuation.section.array.toml", "match": "[\\[\\]{}]" },
+        { "name": "punctuation.separator.array.toml", "match": "," }
+      ]
+    },
+    "string": {
+      "patterns": [
+        {
+          "name": "string.quoted.triple.basic.toml",
+          "begin": "\"\"\"",
+          "end": "\"\"\"",
+          "beginCaptures": { "0": { "name": "punctuation.definition.string.begin.toml" } },
+          "endCaptures": { "0": { "name": "punctuation.definition.string.end.toml" } },
+          "patterns": [{ "include": "#escape" }]
+        },
+        {
+          "name": "string.quoted.triple.literal.toml",
+          "begin": "'''",
+          "end": "'''",
+          "beginCaptures": { "0": { "name": "punctuation.definition.string.begin.toml" } },
+          "endCaptures": { "0": { "name": "punctuation.definition.string.end.toml" } }
+        },
+        {
+          "name": "string.quoted.double.basic.toml",
+          "begin": "\"",
+          "end": "\"|$",
+          "beginCaptures": { "0": { "name": "punctuation.definition.string.begin.toml" } },
+          "endCaptures": { "0": { "name": "punctuation.definition.string.end.toml" } },
+          "patterns": [{ "include": "#escape" }]
+        },
+        {
+          "name": "string.quoted.single.literal.toml",
+          "begin": "'",
+          "end": "'|$",
+          "beginCaptures": { "0": { "name": "punctuation.definition.string.begin.toml" } },
+          "endCaptures": { "0": { "name": "punctuation.definition.string.end.toml" } }
+        }
+      ]
+    },
+    "escape": {
+      "name": "constant.character.escape.toml",
+      "match": "\\\\(?:[btnfr\\\"\\\\]|u[0-9A-Fa-f]{4}|U[0-9A-Fa-f]{8})"
+    }
+  }
+}

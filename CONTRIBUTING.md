@@ -10,12 +10,15 @@ interpreter selected by `def-lang.folder`.
 | `lib.js` | reads `.def` files: definitions, phrases, variables, libraries, references (no VS Code in it) |
 | `tests/` | Node tests for the reference finder |
 | `make_grammar.py` | writes `syntaxes/def.tmLanguage.json`, the colouring grammar |
+| `syntaxes/toml.tmLanguage.json` | TOML syntax colouring for `.toml` files and TOML bodies |
+| `toml-language-configuration.json` | TOML comments, brackets and quotes |
 | `make_palette.py` | checks the colours' contrast (4.5 or more; 3 for flags and comments) and writes them into `package.json` |
 | `palette.json` | the colours, for light and dark themes |
 | `build_vsix.py` | packs the extension into `def-lang-<version>.vsix`, without Node |
 
-To add a language to the colouring of bodies, add it to `LANGUAGES` in
-`make_grammar.py`.
+To add a language to the colouring of `.def` bodies, add it to `LANGUAGES` in
+`make_grammar.py`. The standalone TOML grammar is maintained in
+`syntaxes/toml.tmLanguage.json`.
 
 ## Build and install
 

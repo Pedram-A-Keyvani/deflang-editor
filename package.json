@@ -1,7 +1,7 @@
 {
   "name": "def-lang",
   "displayName": "def-lang",
-  "description": "The def-lang language: run .def programs, install libraries, and colours, Ctrl+click, hover and Find All References for phrases, variables and imports",
+  "description": "The def-lang language: edit .def programs and TOML configuration, with IntelliSense for library and settings files",
   "version": "0.55.0",
   "publisher": "def-lang",
   "license": "MIT",
@@ -18,6 +18,7 @@
   "activationEvents": [
     "onLanguage:def-lang",
     "onLanguage:html",
+    "onLanguage:toml",
     "onCommand:def-lang.run",
     "onCommand:def-lang.console",
     "onCommand:def-lang.installLibrary",
@@ -36,6 +37,16 @@
           ".def"
         ],
         "configuration": "./language-configuration.json"
+      },
+      {
+        "id": "toml",
+        "aliases": [
+          "TOML"
+        ],
+        "extensions": [
+          ".toml"
+        ],
+        "configuration": "./toml-language-configuration.json"
       }
     ],
     "grammars": [
@@ -54,8 +65,14 @@
           "meta.embedded.block.json": "json",
           "meta.embedded.block.shell": "shellscript",
           "meta.embedded.block.bash": "shellscript",
-          "meta.embedded.block.yaml": "yaml"
+          "meta.embedded.block.yaml": "yaml",
+          "meta.embedded.block.toml": "toml"
         }
+      },
+      {
+        "language": "toml",
+        "scopeName": "source.toml",
+        "path": "./syntaxes/toml.tmLanguage.json"
       }
     ],
     "configurationDefaults": {

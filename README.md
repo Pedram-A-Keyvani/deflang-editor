@@ -1,7 +1,7 @@
 # def-lang for VS Code
 
 The [def-lang](https://github.com/Pedram-A-Keyvani/deflang) language in VS Code, for
-any folder of `.def` files.
+`.def` programs and their `.toml` configuration files.
 
 ## Install
 
@@ -72,6 +72,12 @@ unless a `def-lang` alias is there already). Open a new terminal to use it.
 
 ## Editing
 
+- **TOML files** (`libraries.toml`, `settings.toml` and other `.toml` files) have
+  syntax highlighting, comment toggling and bracket matching. TOML bodies declared
+  in `.def` files use the same syntax highlighting. IntelliSense suggests library
+  entries and fields in `libraries.toml`, and setting names and expected value kinds
+  in `settings.toml` when the program declares them in its `.def` files. Press
+  Ctrl+Space to request key suggestions while editing either file.
 - **Colours** for comments, `def` lines and their flags, arguments, text, numbers,
   variables and the phrases of your defs. Bodies in another language (Python, HTML,
   CSS, JavaScript, …), including `hook` bodies, are coloured in that language.

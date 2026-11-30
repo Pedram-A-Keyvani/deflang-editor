@@ -18,6 +18,7 @@ LANGUAGES = {  # flag word -> (VS Code grammar scope, VS Code language id)
     "shell": ("source.shell", "shellscript"),
     "bash": ("source.shell", "shellscript"),
     "yaml": ("source.yaml", "yaml"),
+    "toml": ("source.toml", "toml"),
 }
 FLAG = r"(?:as\s+written|regex|" + "|".join(LANGUAGES) + ")"
 CYCLES = r"(?:file|line|define|call|body|scope)"

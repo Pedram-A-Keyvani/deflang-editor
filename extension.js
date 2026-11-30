@@ -157,6 +157,164 @@ function logged(name, provide) {
   };
 }
 
+async function tomlCompletions(document, position) {
+  const line = document.lineAt(position.line).text;
+  const before = line.slice(0, position.character);
+  const basename = pathNode.basename(document.uri.fsPath).toLowerCase();
+  const items = [];
+  const add = (label, insert, start, detail, kind = vscode.CompletionItemKind.Value) => {
+    const item = new vscode.CompletionItem(label, kind);
+    item.insertText = new vscode.SnippetString(insert);
+    item.range = new vscode.Range(position.line, start, position.line, position.character);
+    if (detail) item.detail = detail;
+    items.push(item);
+  };
+  const wordStart = position.character - ((before.match(/[\w-]*$/) || [''])[0].length);
+
+  if (basename === 'libraries.toml') {
+    const inline = /^\s*[\w-]+\s*=\s*\{([^}]*)$/.exec(before);
+    if (inline) {
+      const value = /\b(from|version|global|link)\s*=\s*(?:"([^"]*)|([^,\s}]*))$/.exec(before);
+      if (value) {
+        const key = value[1];
+        const current = value[2] ?? value[3] ?? '';
+        const quoteStart = value[2] === undefined ? null : position.character - current.length;
+        if (key === 'global' || key === 'link') {
+          for (const choice of ['true', 'false']) add(choice, choice, wordStart, 'TOML boolean');
+        } else if (key === 'from') {
+          const libraries = await tomlLibraryMetadata();
+          const hash = current.lastIndexOf('#');
+          const prefix = hash >= 0 ? current.slice(0, hash + 1) : '';
+          const fragment = hash >= 0 ? current.slice(hash + 1) : current;
+          const start = hash >= 0 ? position.character - fragment.length : (quoteStart ?? wordStart);
+          for (const library of libraries) {
+            const source = prefix ? library.name : `https://github.com/Pedram-A-Keyvani/deflang-lib.git#${library.name}`;
+            if (!source.toLowerCase().includes(fragment.toLowerCase())) continue;
+            add(library.name, source, start, `Library${library.version ? ` · version ${library.version}` : ''}`);
+          }
+        } else if (key === 'version') {
+          const source = /\bfrom\s*=\s*"[^"]*#([\w-]+)/.exec(before);
+          const libraries = await tomlLibraryMetadata();
+          const library = source && libraries.find(candidate => candidate.name === source[1]);
+          if (library?.version) add(library.version, library.version, position.character - current.length, 'Library version');
+        }
+        return items;
+      }
+
+      const used = new Set([...inline[1].matchAll(/\b(from|version|global|link)\s*=/g)].map(m => m[1]));
+      const fragment = (before.match(/[\w-]*$/) || [''])[0];
+      const start = position.character - fragment.length;
+      for (const [key, insert] of Object.entries({ from: 'from = "${1:URL#folder}"', version: 'version = "${1:0.1.0}"', global: 'global = true', link: 'link = true' })) {
+        if (!used.has(key) && key.startsWith(fragment)) add(key, insert, start, 'Library source setting', vscode.CompletionItemKind.Property);
+      }
+      return items;
+    }
+
+    if (/^\s*[\w-]*\s*$/.test(before)) {
+      const libraries = await tomlLibraryMetadata();
+      const existing = new Set([...document.getText().matchAll(/^\s*([\w-]+)\s*=\s*\{/gm)].map(m => m[1]));
+      const keyText = before.trimEnd();
+      const fragment = (keyText.match(/[\w-]*$/) || [''])[0];
+      const start = position.character - (before.length - keyText.length) - fragment.length;
+      for (const library of libraries) {
+        if (existing.has(library.name) || !library.name.startsWith(fragment)) continue;
+        const url = `https://github.com/Pedram-A-Keyvani/deflang-lib.git#${library.name}`;
+        const insert = `${library.name} = { from = "${url}"${library.version ? `, version = "${library.version}"` : ''} }`;
+        add(library.name, insert, start, 'def-lang library dependency', vscode.CompletionItemKind.Module);
+      }
+      if (items.length) return items;
+    }
+  }
+
+  const schema = basename === 'settings.toml' ? await tomlSettingsSchema(document.uri.fsPath) : [];
+  const assignment = /^\s*([\w-]+)\s*=\s*(.*)$/.exec(before);
+  if (assignment && !/^[^"']*['"][^'"]*$/.test(assignment[2])) {
+    const expected = schema.find(setting => setting.name === assignment[1]);
+    const choices = expected?.kind === 'true or false' ? ['true', 'false']
+      : expected?.kind === 'a whole number' ? ['0']
+        : expected?.kind === 'a number' ? ['0.0']
+          : expected?.kind === 'a text' ? ['""'] : ['true', 'false', '[]', '{}'];
+    for (const choice of choices) add(choice, choice, wordStart, expected ? `Expected ${expected.kind}` : 'TOML value');
+    return items;
+  }
+
+  if (/^\s*[\w-]*\s*$/.test(before) && schema.length) {
+    const keyText = before.trimEnd();
+    const fragment = (keyText.match(/[\w-]*$/) || [''])[0];
+    const start = position.character - (before.length - keyText.length) - fragment.length;
+    const existing = new Set([...document.getText().matchAll(/^\s*([\w-]+)\s*=/gm)].map(m => m[1]));
+    for (const setting of schema) {
+      if (existing.has(setting.name) || !setting.name.startsWith(fragment)) continue;
+      add(setting.name, `${setting.name} = `, start, `Setting · ${setting.kind}`, vscode.CompletionItemKind.Property);
+    }
+    return items;
+  }
+
+  return items;
+}
+
+async function tomlLibraryMetadata() {
+  const found = [];
+  const add = (name, version) => {
+    if (name && !found.some(item => item.name === name)) found.push({ name, version: version || '' });
+  };
+  const files = await vscode.workspace.findFiles('**/library.toml', '**/node_modules/**', 1000);
+  for (const uri of files) {
+    try {
+      const open = vscode.workspace.textDocuments.find(document => document.uri.fsPath === uri.fsPath);
+      const text = open ? open.getText() : Buffer.from(await vscode.workspace.fs.readFile(uri)).toString('utf8');
+      const name = /^\s*name\s*=\s*["']([^"']+)["']/m.exec(text)?.[1] || pathNode.basename(pathNode.dirname(uri.fsPath));
+      const version = /^\s*version\s*=\s*["']([^"']+)["']/m.exec(text)?.[1] || '';
+      add(name, version);
+    } catch {}
+  }
+  let globalFolder = process.env.DEFLANG_GLOBAL || pathNode.join(require('os').homedir(), '.def-lang', 'libraries');
+  const settings = pathNode.join(require('os').homedir(), '.def-lang', 'settings.toml');
+  try {
+    const configured = /^\s*global_folder\s*=\s*["']([^"']+)["']/m.exec(fsNode.readFileSync(settings, 'utf8'))?.[1];
+    if (configured) globalFolder = configured.replace(/^~/, require('os').homedir());
+  } catch {}
+  try {
+    for (const name of fsNode.readdirSync(globalFolder)) {
+      const libraryFolder = pathNode.join(globalFolder, name);
+      const versions = fsNode.readdirSync(libraryFolder).sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
+      for (const version of versions) {
+        const manifest = pathNode.join(libraryFolder, version, 'library.toml');
+        if (!fsNode.existsSync(manifest)) continue;
+        const text = fsNode.readFileSync(manifest, 'utf8');
+        add(/^\s*name\s*=\s*["']([^"']+)["']/m.exec(text)?.[1] || name,
+          /^\s*version\s*=\s*["']([^"']+)["']/m.exec(text)?.[1] || version);
+        break;
+      }
+    }
+  } catch {}
+  return found.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+async function tomlSettingsSchema(file) {
+  let folder = pathNode.dirname(file);
+  while (!fsNode.existsSync(pathNode.join(folder, 'main.def'))) {
+    const parent = pathNode.dirname(folder);
+    if (parent === folder) return [];
+    folder = parent;
+  }
+  const files = await vscode.workspace.findFiles('**/*.def', '**/node_modules/**', 1000);
+  const settingsName = pathNode.basename(file);
+  const found = new Map();
+  for (const uri of files) {
+    if (!uri.fsPath.startsWith(folder + pathNode.sep)) continue;
+    try {
+      const open = vscode.workspace.textDocuments.find(document => document.uri.fsPath === uri.fsPath);
+      const text = open ? open.getText() : Buffer.from(await vscode.workspace.fs.readFile(uri)).toString('utf8');
+      if (!text.includes(`settingsfile is "${settingsName}"`) && !text.includes(`settingsfile is '${settingsName}'`)) continue;
+      for (const match of text.matchAll(/put\s+["']([^"']+)["']\s+in\s+kinds\s+at\s+["']([^"']+)["']/g)) {
+        found.set(match[2], { name: match[2], kind: match[1] });
+      }
+    } catch {}
+  }
+  return [...found.values()];
+}
+
 // A definition in a hover: its description, its examples (input → result), only its
 // def line(s) (the body is a Ctrl+click away), and a link to it.
 function describe(text, index, line) {
@@ -185,10 +343,17 @@ function activate(context) {
   registerCommands(context);
   serveBodies(context);
   extensionContext = context;
-  setTimeout(() => startChecks(context), 5000);
-  setTimeout(() => setUp(context), 2000);
   log = vscode.window.createOutputChannel('def-lang');
   context.subscriptions.push(log);
+  let interpreterSetupScheduled = false;
+  const prepareInterpreter = document => {
+    if (interpreterSetupScheduled || document.languageId !== 'def-lang') return;
+    interpreterSetupScheduled = true;
+    setTimeout(() => startChecks(context), 5000);
+    setTimeout(() => setUp(context), 2000);
+  };
+  vscode.workspace.textDocuments.forEach(prepareInterpreter);
+  context.subscriptions.push(vscode.workspace.onDidOpenTextDocument(prepareInterpreter));
   // the palette's colours for light and dark themes (palette.json, from make_palette.py),
   // unless a setting gives one colour
   const palette = require('./palette.json').underline;
@@ -227,6 +392,9 @@ function activate(context) {
   );
   log.appendLine(`def-lang ${context.extension.packageJSON.version} started: Ctrl+click and hover are on`);
   const selector = { language: 'def-lang' };
+  context.subscriptions.push(vscode.languages.registerCompletionItemProvider({ language: 'toml' }, {
+    provideCompletionItems: logged('TOML IntelliSense', (document, position) => tomlCompletions(document, position)),
+  }, '=', '{', ',', '"', '#', ' '));
   // .def files, and the {{ ... }} parts of HTML templates
   const withTemplates = [selector, { language: 'html' }];
   const watcher = vscode.workspace.createFileSystemWatcher('**/*.def');
