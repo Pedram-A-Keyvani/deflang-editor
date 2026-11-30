@@ -921,14 +921,17 @@ function descriptionOf(index, line) {
   while (start > 0 && same(start - 1)) start--;
   const comment = n => {
     const marker = index.commentLines.get(n);
-    return marker === undefined ? null : lines[n].trim().slice(marker.length).trim();
+    if (marker === undefined) return null;
+    const text = lines[n].trimStart().slice(marker.length);
+    return text.startsWith(' ') ? text.slice(1) : text;
   };
   const found = [];
   for (let n = start - 1; n >= 0 && comment(n) !== null; n--) found.unshift(comment(n));
   return found.join('\n').trim();
 }
 
-// A description split into its text and its examples:
+// A description split into its text and its examples. Indented comment lines after
+// the `→` line continue a multi-line result:
 //   // Example: 22.857 rounded to 1 place
 //   //          → 22.9
 // gives { text, examples: [{ input: '22.857 rounded to 1 place', result: '22.9' }] }.
@@ -938,11 +941,25 @@ function splitDescription(description) {
   const text = [];
   const examples = [];
   for (let i = 0; i < lines.length; i++) {
-    const example = /^Example:\s*(.*)$/.exec(lines[i]);
+    const example = /^\s*Example:\s*(.*)$/.exec(lines[i]);
     if (!example) { text.push(lines[i]); continue; }
-    const result = /^→\s*(.*)$/.exec(lines[i + 1] || '');
-    if (result) i++;
-    examples.push({ input: example[1], result: result ? result[1].replace(/\s*\(not checked\)\s*$/, '') : '' });
+    const arrowLine = lines[i + 1] || '';
+    const result = /^(\s*)→\s*(.*)$/.exec(arrowLine);
+    if (!result) {
+      examples.push({ input: example[1], result: '' });
+      continue;
+    }
+    const indent = result[1].length;
+    const value = [result[2]];
+    i++;
+    while (i + 1 < lines.length) {
+      const next = lines[i + 1];
+      const nextIndent = (next.match(/^\s*/) || [''])[0].length;
+      if (!next.trim() || nextIndent <= indent) break;
+      value.push(next.slice(indent));
+      i++;
+    }
+    examples.push({ input: example[1], result: value.join('\n').replace(/\s*\(not checked\)\s*$/, '') });
   }
   return { text: text.join('\n').trim(), examples };
 }
