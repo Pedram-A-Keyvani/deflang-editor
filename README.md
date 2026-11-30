@@ -5,16 +5,16 @@ any folder of `.def` files.
 
 ## Install
 
-Get `def-lang-VERSION.vsix`, from the repository's
-[Releases](https://github.com/Pedram-A-Keyvani/deflang-editor/releases), or build it
-yourself ([CONTRIBUTING.md](CONTRIBUTING.md)). Then install it:
+Download the latest `.vsix` from
+[Releases](https://github.com/Pedram-A-Keyvani/deflang-editor/releases), or build one
+([CONTRIBUTING.md](CONTRIBUTING.md)). Install it from a terminal:
 
 ```console
 code --install-extension def-lang-VERSION.vsix
 ```
 
-or in VS Code: Extensions view → `…` menu → **Install from VSIX…**. Then reload the
-window: Ctrl+Shift+P, "Developer: Reload Window".
+Or use VS Code: open Extensions, choose **… → Install from VSIX…**, select the file,
+then reload the window with **Developer: Reload Window** from the Command Palette.
 
 A newer `.vsix` installs over the old one the same way.
 

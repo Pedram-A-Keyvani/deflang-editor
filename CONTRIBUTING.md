@@ -1,8 +1,8 @@
 # Working on the extension
 
-This folder is the extension. It needs nothing else to build: the interpreter and the
-libraries are not part of it (the extension runs the user's interpreter, from the
-`def-lang.folder` setting).
+This folder contains the VS Code extension. Python 3 builds the `.vsix`; Node.js runs
+the tests. The interpreter and libraries are separate: the extension runs the
+interpreter selected by `def-lang.folder`.
 
 | File | Is |
 |---|---|
@@ -17,19 +17,18 @@ libraries are not part of it (the extension runs the user's interpreter, from th
 To add a language to the colouring of bodies, add it to `LANGUAGES` in
 `make_grammar.py`.
 
-## Building
+## Build and install
+
+Run these commands from this folder. Regenerate the grammar or palette only after
+editing its source file; then build and install the package:
 
 ```console
 python3 make_grammar.py
 ```
 
-(only after changing the grammar)
-
 ```console
 python3 make_palette.py
 ```
-
-(only after changing `palette.json`)
 
 ```console
 python3 build_vsix.py
@@ -39,7 +38,7 @@ python3 build_vsix.py
 code --install-extension def-lang-VERSION.vsix
 ```
 
-## Testing
+## Run the tests
 
 ```console
 node --test tests/*.test.js
