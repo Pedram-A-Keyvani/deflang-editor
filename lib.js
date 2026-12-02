@@ -8,7 +8,7 @@ const FLAG = /^(as\s+written|regex)\s+/;
 const LANGUAGE_LINE = /^language\s+(\w+)\s*$/;
 // Fields of an entry (a `language`, `flag`, `modifier` or `statement`). `does` and
 // `hook` can hold a body in another language, like a def's line can.
-const ENTRY_FIELD = /^(does|hook|words|editor|reading|replaces)\b/;
+const ENTRY_FIELD = /^(does|hook|words|editor|adapter|reading|replaces)\b/;
 const DOES_FIELD = /^does\s+in\s+(\w+)(?:\[[^\]]*\])?\s*$/;
 const HOOK_FIELD = /^hook\s+(\w+)\s+(\w+)\s+in\s+(\w+)(?:\[[^\]]*\])?\s*$/;
 const ENTRY_LINE = /^(language|flag|modifier|statement)\s+(\w+)\s*$/;
@@ -1032,6 +1032,7 @@ const KEY_HELP = {
   'words': '**words**: the pattern that says how a flag or statement is written. Its `A0`, `A1`, … get the words in those places.',
   'hook': '**hook**: declares one phase of a cycle: `hook CYCLE PHASE in LANGUAGE`. Declaring it installs nothing; the entry must be applied to a line.',
   'editor': '**editor**: tells the editor which language a definition\'s body is written in, for colours and completions.',
+  'adapter': '**adapter**: names the body adapter for this language as a relative module path and class, like `adapter.py:RustBodyAdapter`.',
   'reading': '**reading**: a statement whose `does` runs while the file is read, before later lines are read (also in check and compile), because it decides how they are read.',
   'replaces': '**replaces**: says this entry takes the place of one declared in another file. Without it, two declarations of the same name are an error.',
   'file': '**file** cycle: reading a used file. `start` runs before its lines, `end` after them, `error` if reading fails.',
@@ -1070,7 +1071,7 @@ function keyAt(line, column) {
     if (word.text === hook[2]) return hit(hook[2], offset + text.indexOf(hook[2], text.indexOf(hook[1]) + hook[1].length));
     return null;
   }
-  const field = /^(does|hook|words|editor|reading|replaces)\b/.exec(text);
+  const field = /^(does|hook|words|editor|adapter|reading|replaces)\b/.exec(text);
   if (field && word.text === field[1] && at(0)) return hit(field[1], offset);
   return null;
 }

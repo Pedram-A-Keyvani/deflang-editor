@@ -59,6 +59,7 @@
           "meta.embedded.block.html": "html",
           "meta.embedded.block.css": "css",
           "meta.embedded.block.javascript": "javascript",
+          "meta.embedded.block.rust": "rust",
           "meta.embedded.block.js": "javascript",
           "meta.embedded.block.sql": "sql",
           "meta.embedded.block.markdown": "markdown",

@@ -63,6 +63,19 @@ test('an entry: its declaration and its uses', () => {
   assert.deepEqual(places(lib.referencesForWord('shared', indexes)), ['main.def:1:9', 'main.def:5:0']);
 });
 
+test('language adapter fields and Rust bodies are recognized', () => {
+  const field = '    adapter adapter.py:RustBodyAdapter';
+  assert.equal(lib.keyAt(field, 7).key, 'adapter');
+  assert.match(lib.KEY_HELP.adapter, /body adapter/);
+  assert.deepEqual([...lib.languageNames([
+    'language rust\n    editor rust\n    adapter adapter.py:RustBodyAdapter',
+  ])], ['python', 'rust']);
+
+  const grammar = JSON.parse(fs.readFileSync(path.join(__dirname, '../syntaxes/def.tmLanguage.json'), 'utf8'));
+  assert.ok(grammar.repository['rust-def']);
+  assert.equal(require('../package.json').contributes.grammars[0].embeddedLanguages['meta.embedded.block.rust'], 'rust');
+});
+
 test('an HTML field: its uses and where it gets its value', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'def-lang-refs-'));
   try {

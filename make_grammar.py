@@ -11,6 +11,7 @@ LANGUAGES = {  # flag word -> (VS Code grammar scope, VS Code language id)
     "html": ("text.html.basic", "html"),
     "css": ("source.css", "css"),
     "javascript": ("source.js", "javascript"),
+    "rust": ("source.rust", "rust"),
     "js": ("source.js", "javascript"),
     "sql": ("source.sql", "sql"),
     "markdown": ("text.html.markdown", "markdown"),
@@ -86,6 +87,23 @@ def hook_rule(name, scope):
     }
 
 
+def entry_does_rule(name, scope):
+    """does in NAME under an entry: the deeper lines are written in NAME."""
+    inner = ([VIEW_TAG] if name == "html" else []) + [{"include": scope}]
+    return {
+        "name": f"meta.entry.does.{name}.def",
+        "begin": rf"^(\s*)(does)\s+in\s+({name})(\[[^\]]*\])?\s*$",
+        "beginCaptures": {
+            "2": {"name": "storage.type.def.def"},
+            "3": {"name": "storage.modifier.def"},
+            "4": {"patterns": [{"include": "#flags"}]},
+        },
+        "end": r"^(?=\1\S|\S)",
+        "patterns": [{"name": f"meta.embedded.block.{name}", "begin": r"^(?=[ \t])",
+                      "end": r"^(?=\S)", "patterns": inner}],
+    }
+
+
 grammar = {
     "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
     "name": "def-lang",
@@ -103,15 +121,20 @@ grammar = {
         {"include": "#expression"},
     ],
     "repository": {
-        # language NAME: its indented body is the Python that runs that language
+        # language NAME: its fields are def-lang; does/hook fields open their own bodies
         "language-line": {
             "name": "meta.language.def",
             "begin": r"^(language)\s+(\w+)\s*$",
             "beginCaptures": {"1": {"name": "storage.type.def.def"}, "2": {"name": "storage.modifier.def"}},
             "end": r"^(?=\S)",
-            "patterns": [{"name": "meta.embedded.block.python", "begin": r"^(?=[ \t])", "end": r"^(?=\S)",
-                          "patterns": [{"include": "source.python"}]}],
+            "patterns": [
+                *[{"include": f"#entry-does-{name}"} for name in LANGUAGES],
+                *[{"include": f"#hook-{name}-line"} for name in LANGUAGES],
+                {"include": "#language-fields"},
+            ],
         },
+        **{f"entry-does-{name}": entry_does_rule(name, scope)
+           for name, (scope, _) in LANGUAGES.items()},
         **{f"{name}-def": body_rule(name, scope) for name, (scope, _) in LANGUAGES.items()},
         **{f"hook-{name}-line": hook_rule(name, scope) for name, (scope, _) in LANGUAGES.items()},
 
@@ -131,6 +154,16 @@ grammar = {
                 {"name": "storage.modifier.as-written.def", "match": r"as\s+written"},
                 {"name": "storage.modifier.def", "match": r"regex|" + "|".join(LANGUAGES)},
             ]
+        },
+
+        "language-fields": {
+            "patterns": [{
+                "match": r"^(\s*)(editor|adapter|replaces|reading)\b(.*)$",
+                "captures": {
+                    "2": {"name": "storage.type.def.def"},
+                    "3": {"name": "variable.parameter.def"},
+                },
+            }],
         },
 
         "pattern": {

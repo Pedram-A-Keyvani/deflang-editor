@@ -19,6 +19,9 @@
       "include": "#hook-javascript-line"
     },
     {
+      "include": "#hook-rust-line"
+    },
+    {
       "include": "#hook-js-line"
     },
     {
@@ -53,6 +56,9 @@
     },
     {
       "include": "#javascript-def"
+    },
+    {
+      "include": "#rust-def"
     },
     {
       "include": "#js-def"
@@ -109,6 +115,109 @@
       "end": "^(?=\\S)",
       "patterns": [
         {
+          "include": "#entry-does-python"
+        },
+        {
+          "include": "#entry-does-html"
+        },
+        {
+          "include": "#entry-does-css"
+        },
+        {
+          "include": "#entry-does-javascript"
+        },
+        {
+          "include": "#entry-does-rust"
+        },
+        {
+          "include": "#entry-does-js"
+        },
+        {
+          "include": "#entry-does-sql"
+        },
+        {
+          "include": "#entry-does-markdown"
+        },
+        {
+          "include": "#entry-does-json"
+        },
+        {
+          "include": "#entry-does-shell"
+        },
+        {
+          "include": "#entry-does-bash"
+        },
+        {
+          "include": "#entry-does-yaml"
+        },
+        {
+          "include": "#entry-does-toml"
+        },
+        {
+          "include": "#hook-python-line"
+        },
+        {
+          "include": "#hook-html-line"
+        },
+        {
+          "include": "#hook-css-line"
+        },
+        {
+          "include": "#hook-javascript-line"
+        },
+        {
+          "include": "#hook-rust-line"
+        },
+        {
+          "include": "#hook-js-line"
+        },
+        {
+          "include": "#hook-sql-line"
+        },
+        {
+          "include": "#hook-markdown-line"
+        },
+        {
+          "include": "#hook-json-line"
+        },
+        {
+          "include": "#hook-shell-line"
+        },
+        {
+          "include": "#hook-bash-line"
+        },
+        {
+          "include": "#hook-yaml-line"
+        },
+        {
+          "include": "#hook-toml-line"
+        },
+        {
+          "include": "#language-fields"
+        }
+      ]
+    },
+    "entry-does-python": {
+      "name": "meta.entry.does.python.def",
+      "begin": "^(\\s*)(does)\\s+in\\s+(python)(\\[[^\\]]*\\])?\\s*$",
+      "beginCaptures": {
+        "2": {
+          "name": "storage.type.def.def"
+        },
+        "3": {
+          "name": "storage.modifier.def"
+        },
+        "4": {
+          "patterns": [
+            {
+              "include": "#flags"
+            }
+          ]
+        }
+      },
+      "end": "^(?=\\1\\S|\\S)",
+      "patterns": [
+        {
           "name": "meta.embedded.block.python",
           "begin": "^(?=[ \\t])",
           "end": "^(?=\\S)",
@@ -120,9 +229,416 @@
         }
       ]
     },
+    "entry-does-html": {
+      "name": "meta.entry.does.html.def",
+      "begin": "^(\\s*)(does)\\s+in\\s+(html)(\\[[^\\]]*\\])?\\s*$",
+      "beginCaptures": {
+        "2": {
+          "name": "storage.type.def.def"
+        },
+        "3": {
+          "name": "storage.modifier.def"
+        },
+        "4": {
+          "patterns": [
+            {
+              "include": "#flags"
+            }
+          ]
+        }
+      },
+      "end": "^(?=\\1\\S|\\S)",
+      "patterns": [
+        {
+          "name": "meta.embedded.block.html",
+          "begin": "^(?=[ \\t])",
+          "end": "^(?=\\S)",
+          "patterns": [
+            {
+              "name": "meta.tag.view.html",
+              "begin": "(</?)(view)\\b",
+              "beginCaptures": {
+                "1": {
+                  "name": "punctuation.definition.tag.begin.html"
+                },
+                "2": {
+                  "name": "entity.name.tag.html"
+                }
+              },
+              "end": "(/?>)",
+              "endCaptures": {
+                "1": {
+                  "name": "punctuation.definition.tag.end.html"
+                }
+              },
+              "patterns": [
+                {
+                  "include": "text.html.basic#attribute"
+                }
+              ]
+            },
+            {
+              "include": "text.html.basic"
+            }
+          ]
+        }
+      ]
+    },
+    "entry-does-css": {
+      "name": "meta.entry.does.css.def",
+      "begin": "^(\\s*)(does)\\s+in\\s+(css)(\\[[^\\]]*\\])?\\s*$",
+      "beginCaptures": {
+        "2": {
+          "name": "storage.type.def.def"
+        },
+        "3": {
+          "name": "storage.modifier.def"
+        },
+        "4": {
+          "patterns": [
+            {
+              "include": "#flags"
+            }
+          ]
+        }
+      },
+      "end": "^(?=\\1\\S|\\S)",
+      "patterns": [
+        {
+          "name": "meta.embedded.block.css",
+          "begin": "^(?=[ \\t])",
+          "end": "^(?=\\S)",
+          "patterns": [
+            {
+              "include": "source.css"
+            }
+          ]
+        }
+      ]
+    },
+    "entry-does-javascript": {
+      "name": "meta.entry.does.javascript.def",
+      "begin": "^(\\s*)(does)\\s+in\\s+(javascript)(\\[[^\\]]*\\])?\\s*$",
+      "beginCaptures": {
+        "2": {
+          "name": "storage.type.def.def"
+        },
+        "3": {
+          "name": "storage.modifier.def"
+        },
+        "4": {
+          "patterns": [
+            {
+              "include": "#flags"
+            }
+          ]
+        }
+      },
+      "end": "^(?=\\1\\S|\\S)",
+      "patterns": [
+        {
+          "name": "meta.embedded.block.javascript",
+          "begin": "^(?=[ \\t])",
+          "end": "^(?=\\S)",
+          "patterns": [
+            {
+              "include": "source.js"
+            }
+          ]
+        }
+      ]
+    },
+    "entry-does-rust": {
+      "name": "meta.entry.does.rust.def",
+      "begin": "^(\\s*)(does)\\s+in\\s+(rust)(\\[[^\\]]*\\])?\\s*$",
+      "beginCaptures": {
+        "2": {
+          "name": "storage.type.def.def"
+        },
+        "3": {
+          "name": "storage.modifier.def"
+        },
+        "4": {
+          "patterns": [
+            {
+              "include": "#flags"
+            }
+          ]
+        }
+      },
+      "end": "^(?=\\1\\S|\\S)",
+      "patterns": [
+        {
+          "name": "meta.embedded.block.rust",
+          "begin": "^(?=[ \\t])",
+          "end": "^(?=\\S)",
+          "patterns": [
+            {
+              "include": "source.rust"
+            }
+          ]
+        }
+      ]
+    },
+    "entry-does-js": {
+      "name": "meta.entry.does.js.def",
+      "begin": "^(\\s*)(does)\\s+in\\s+(js)(\\[[^\\]]*\\])?\\s*$",
+      "beginCaptures": {
+        "2": {
+          "name": "storage.type.def.def"
+        },
+        "3": {
+          "name": "storage.modifier.def"
+        },
+        "4": {
+          "patterns": [
+            {
+              "include": "#flags"
+            }
+          ]
+        }
+      },
+      "end": "^(?=\\1\\S|\\S)",
+      "patterns": [
+        {
+          "name": "meta.embedded.block.js",
+          "begin": "^(?=[ \\t])",
+          "end": "^(?=\\S)",
+          "patterns": [
+            {
+              "include": "source.js"
+            }
+          ]
+        }
+      ]
+    },
+    "entry-does-sql": {
+      "name": "meta.entry.does.sql.def",
+      "begin": "^(\\s*)(does)\\s+in\\s+(sql)(\\[[^\\]]*\\])?\\s*$",
+      "beginCaptures": {
+        "2": {
+          "name": "storage.type.def.def"
+        },
+        "3": {
+          "name": "storage.modifier.def"
+        },
+        "4": {
+          "patterns": [
+            {
+              "include": "#flags"
+            }
+          ]
+        }
+      },
+      "end": "^(?=\\1\\S|\\S)",
+      "patterns": [
+        {
+          "name": "meta.embedded.block.sql",
+          "begin": "^(?=[ \\t])",
+          "end": "^(?=\\S)",
+          "patterns": [
+            {
+              "include": "source.sql"
+            }
+          ]
+        }
+      ]
+    },
+    "entry-does-markdown": {
+      "name": "meta.entry.does.markdown.def",
+      "begin": "^(\\s*)(does)\\s+in\\s+(markdown)(\\[[^\\]]*\\])?\\s*$",
+      "beginCaptures": {
+        "2": {
+          "name": "storage.type.def.def"
+        },
+        "3": {
+          "name": "storage.modifier.def"
+        },
+        "4": {
+          "patterns": [
+            {
+              "include": "#flags"
+            }
+          ]
+        }
+      },
+      "end": "^(?=\\1\\S|\\S)",
+      "patterns": [
+        {
+          "name": "meta.embedded.block.markdown",
+          "begin": "^(?=[ \\t])",
+          "end": "^(?=\\S)",
+          "patterns": [
+            {
+              "include": "text.html.markdown"
+            }
+          ]
+        }
+      ]
+    },
+    "entry-does-json": {
+      "name": "meta.entry.does.json.def",
+      "begin": "^(\\s*)(does)\\s+in\\s+(json)(\\[[^\\]]*\\])?\\s*$",
+      "beginCaptures": {
+        "2": {
+          "name": "storage.type.def.def"
+        },
+        "3": {
+          "name": "storage.modifier.def"
+        },
+        "4": {
+          "patterns": [
+            {
+              "include": "#flags"
+            }
+          ]
+        }
+      },
+      "end": "^(?=\\1\\S|\\S)",
+      "patterns": [
+        {
+          "name": "meta.embedded.block.json",
+          "begin": "^(?=[ \\t])",
+          "end": "^(?=\\S)",
+          "patterns": [
+            {
+              "include": "source.json"
+            }
+          ]
+        }
+      ]
+    },
+    "entry-does-shell": {
+      "name": "meta.entry.does.shell.def",
+      "begin": "^(\\s*)(does)\\s+in\\s+(shell)(\\[[^\\]]*\\])?\\s*$",
+      "beginCaptures": {
+        "2": {
+          "name": "storage.type.def.def"
+        },
+        "3": {
+          "name": "storage.modifier.def"
+        },
+        "4": {
+          "patterns": [
+            {
+              "include": "#flags"
+            }
+          ]
+        }
+      },
+      "end": "^(?=\\1\\S|\\S)",
+      "patterns": [
+        {
+          "name": "meta.embedded.block.shell",
+          "begin": "^(?=[ \\t])",
+          "end": "^(?=\\S)",
+          "patterns": [
+            {
+              "include": "source.shell"
+            }
+          ]
+        }
+      ]
+    },
+    "entry-does-bash": {
+      "name": "meta.entry.does.bash.def",
+      "begin": "^(\\s*)(does)\\s+in\\s+(bash)(\\[[^\\]]*\\])?\\s*$",
+      "beginCaptures": {
+        "2": {
+          "name": "storage.type.def.def"
+        },
+        "3": {
+          "name": "storage.modifier.def"
+        },
+        "4": {
+          "patterns": [
+            {
+              "include": "#flags"
+            }
+          ]
+        }
+      },
+      "end": "^(?=\\1\\S|\\S)",
+      "patterns": [
+        {
+          "name": "meta.embedded.block.bash",
+          "begin": "^(?=[ \\t])",
+          "end": "^(?=\\S)",
+          "patterns": [
+            {
+              "include": "source.shell"
+            }
+          ]
+        }
+      ]
+    },
+    "entry-does-yaml": {
+      "name": "meta.entry.does.yaml.def",
+      "begin": "^(\\s*)(does)\\s+in\\s+(yaml)(\\[[^\\]]*\\])?\\s*$",
+      "beginCaptures": {
+        "2": {
+          "name": "storage.type.def.def"
+        },
+        "3": {
+          "name": "storage.modifier.def"
+        },
+        "4": {
+          "patterns": [
+            {
+              "include": "#flags"
+            }
+          ]
+        }
+      },
+      "end": "^(?=\\1\\S|\\S)",
+      "patterns": [
+        {
+          "name": "meta.embedded.block.yaml",
+          "begin": "^(?=[ \\t])",
+          "end": "^(?=\\S)",
+          "patterns": [
+            {
+              "include": "source.yaml"
+            }
+          ]
+        }
+      ]
+    },
+    "entry-does-toml": {
+      "name": "meta.entry.does.toml.def",
+      "begin": "^(\\s*)(does)\\s+in\\s+(toml)(\\[[^\\]]*\\])?\\s*$",
+      "beginCaptures": {
+        "2": {
+          "name": "storage.type.def.def"
+        },
+        "3": {
+          "name": "storage.modifier.def"
+        },
+        "4": {
+          "patterns": [
+            {
+              "include": "#flags"
+            }
+          ]
+        }
+      },
+      "end": "^(?=\\1\\S|\\S)",
+      "patterns": [
+        {
+          "name": "meta.embedded.block.toml",
+          "begin": "^(?=[ \\t])",
+          "end": "^(?=\\S)",
+          "patterns": [
+            {
+              "include": "source.toml"
+            }
+          ]
+        }
+      ]
+    },
     "python-def": {
       "name": "meta.def.python.def",
-      "begin": "^(def)\\s+(?=(?:(?:as\\s+written|regex|python|html|css|javascript|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)*python\\s)((?:(?:as\\s+written|regex|python|html|css|javascript|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)+)(.*)$",
+      "begin": "^(def)\\s+(?=(?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)*python\\s)((?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)+)(.*)$",
       "beginCaptures": {
         "1": {
           "name": "storage.type.def.def"
@@ -158,7 +674,7 @@
     },
     "html-def": {
       "name": "meta.def.html.def",
-      "begin": "^(def)\\s+(?=(?:(?:as\\s+written|regex|python|html|css|javascript|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)*html\\s)((?:(?:as\\s+written|regex|python|html|css|javascript|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)+)(.*)$",
+      "begin": "^(def)\\s+(?=(?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)*html\\s)((?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)+)(.*)$",
       "beginCaptures": {
         "1": {
           "name": "storage.type.def.def"
@@ -217,7 +733,7 @@
     },
     "css-def": {
       "name": "meta.def.css.def",
-      "begin": "^(def)\\s+(?=(?:(?:as\\s+written|regex|python|html|css|javascript|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)*css\\s)((?:(?:as\\s+written|regex|python|html|css|javascript|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)+)(.*)$",
+      "begin": "^(def)\\s+(?=(?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)*css\\s)((?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)+)(.*)$",
       "beginCaptures": {
         "1": {
           "name": "storage.type.def.def"
@@ -253,7 +769,7 @@
     },
     "javascript-def": {
       "name": "meta.def.javascript.def",
-      "begin": "^(def)\\s+(?=(?:(?:as\\s+written|regex|python|html|css|javascript|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)*javascript\\s)((?:(?:as\\s+written|regex|python|html|css|javascript|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)+)(.*)$",
+      "begin": "^(def)\\s+(?=(?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)*javascript\\s)((?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)+)(.*)$",
       "beginCaptures": {
         "1": {
           "name": "storage.type.def.def"
@@ -287,9 +803,45 @@
         }
       ]
     },
+    "rust-def": {
+      "name": "meta.def.rust.def",
+      "begin": "^(def)\\s+(?=(?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)*rust\\s)((?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)+)(.*)$",
+      "beginCaptures": {
+        "1": {
+          "name": "storage.type.def.def"
+        },
+        "2": {
+          "patterns": [
+            {
+              "include": "#flags"
+            }
+          ]
+        },
+        "3": {
+          "patterns": [
+            {
+              "include": "#pattern"
+            }
+          ]
+        }
+      },
+      "end": "^(?=\\S)",
+      "patterns": [
+        {
+          "name": "meta.embedded.block.rust",
+          "begin": "^(?=[ \\t])",
+          "end": "^(?=\\S)",
+          "patterns": [
+            {
+              "include": "source.rust"
+            }
+          ]
+        }
+      ]
+    },
     "js-def": {
       "name": "meta.def.js.def",
-      "begin": "^(def)\\s+(?=(?:(?:as\\s+written|regex|python|html|css|javascript|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)*js\\s)((?:(?:as\\s+written|regex|python|html|css|javascript|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)+)(.*)$",
+      "begin": "^(def)\\s+(?=(?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)*js\\s)((?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)+)(.*)$",
       "beginCaptures": {
         "1": {
           "name": "storage.type.def.def"
@@ -325,7 +877,7 @@
     },
     "sql-def": {
       "name": "meta.def.sql.def",
-      "begin": "^(def)\\s+(?=(?:(?:as\\s+written|regex|python|html|css|javascript|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)*sql\\s)((?:(?:as\\s+written|regex|python|html|css|javascript|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)+)(.*)$",
+      "begin": "^(def)\\s+(?=(?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)*sql\\s)((?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)+)(.*)$",
       "beginCaptures": {
         "1": {
           "name": "storage.type.def.def"
@@ -361,7 +913,7 @@
     },
     "markdown-def": {
       "name": "meta.def.markdown.def",
-      "begin": "^(def)\\s+(?=(?:(?:as\\s+written|regex|python|html|css|javascript|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)*markdown\\s)((?:(?:as\\s+written|regex|python|html|css|javascript|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)+)(.*)$",
+      "begin": "^(def)\\s+(?=(?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)*markdown\\s)((?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)+)(.*)$",
       "beginCaptures": {
         "1": {
           "name": "storage.type.def.def"
@@ -397,7 +949,7 @@
     },
     "json-def": {
       "name": "meta.def.json.def",
-      "begin": "^(def)\\s+(?=(?:(?:as\\s+written|regex|python|html|css|javascript|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)*json\\s)((?:(?:as\\s+written|regex|python|html|css|javascript|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)+)(.*)$",
+      "begin": "^(def)\\s+(?=(?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)*json\\s)((?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)+)(.*)$",
       "beginCaptures": {
         "1": {
           "name": "storage.type.def.def"
@@ -433,7 +985,7 @@
     },
     "shell-def": {
       "name": "meta.def.shell.def",
-      "begin": "^(def)\\s+(?=(?:(?:as\\s+written|regex|python|html|css|javascript|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)*shell\\s)((?:(?:as\\s+written|regex|python|html|css|javascript|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)+)(.*)$",
+      "begin": "^(def)\\s+(?=(?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)*shell\\s)((?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)+)(.*)$",
       "beginCaptures": {
         "1": {
           "name": "storage.type.def.def"
@@ -469,7 +1021,7 @@
     },
     "bash-def": {
       "name": "meta.def.bash.def",
-      "begin": "^(def)\\s+(?=(?:(?:as\\s+written|regex|python|html|css|javascript|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)*bash\\s)((?:(?:as\\s+written|regex|python|html|css|javascript|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)+)(.*)$",
+      "begin": "^(def)\\s+(?=(?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)*bash\\s)((?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)+)(.*)$",
       "beginCaptures": {
         "1": {
           "name": "storage.type.def.def"
@@ -505,7 +1057,7 @@
     },
     "yaml-def": {
       "name": "meta.def.yaml.def",
-      "begin": "^(def)\\s+(?=(?:(?:as\\s+written|regex|python|html|css|javascript|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)*yaml\\s)((?:(?:as\\s+written|regex|python|html|css|javascript|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)+)(.*)$",
+      "begin": "^(def)\\s+(?=(?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)*yaml\\s)((?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)+)(.*)$",
       "beginCaptures": {
         "1": {
           "name": "storage.type.def.def"
@@ -541,7 +1093,7 @@
     },
     "toml-def": {
       "name": "meta.def.toml.def",
-      "begin": "^(def)\\s+(?=(?:(?:as\\s+written|regex|python|html|css|javascript|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)*toml\\s)((?:(?:as\\s+written|regex|python|html|css|javascript|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)+)(.*)$",
+      "begin": "^(def)\\s+(?=(?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)*toml\\s)((?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)+)(.*)$",
       "beginCaptures": {
         "1": {
           "name": "storage.type.def.def"
@@ -745,6 +1297,44 @@
           "patterns": [
             {
               "include": "source.js"
+            }
+          ]
+        }
+      ]
+    },
+    "hook-rust-line": {
+      "name": "meta.hook.rust.def",
+      "begin": "^(\\s*)(hook)\\s+((?:file|line|define|call|body|scope))\\s+((?:start|end|error))\\s+in\\s+(rust)(\\[[^\\]]*\\])?\\s*$",
+      "beginCaptures": {
+        "2": {
+          "name": "storage.type.def.def"
+        },
+        "3": {
+          "name": "keyword.control.def"
+        },
+        "4": {
+          "name": "keyword.control.def"
+        },
+        "5": {
+          "name": "storage.modifier.def"
+        },
+        "6": {
+          "patterns": [
+            {
+              "include": "#flags"
+            }
+          ]
+        }
+      },
+      "end": "^(?=\\1\\S|\\S)",
+      "patterns": [
+        {
+          "name": "meta.embedded.block.rust",
+          "begin": "^(?=[ \\t])",
+          "end": "^(?=\\S)",
+          "patterns": [
+            {
+              "include": "source.rust"
             }
           ]
         }
@@ -1055,7 +1645,7 @@
       ]
     },
     "def": {
-      "match": "^(def)\\s+((?:(?:as\\s+written|regex|python|html|css|javascript|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)*)(.*)$",
+      "match": "^(def)\\s+((?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)*)(.*)$",
       "captures": {
         "1": {
           "name": "storage.type.def.def"
@@ -1084,7 +1674,22 @@
         },
         {
           "name": "storage.modifier.def",
-          "match": "regex|python|html|css|javascript|js|sql|markdown|json|shell|bash|yaml|toml"
+          "match": "regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml"
+        }
+      ]
+    },
+    "language-fields": {
+      "patterns": [
+        {
+          "match": "^(\\s*)(editor|adapter|replaces|reading)\\b(.*)$",
+          "captures": {
+            "2": {
+              "name": "storage.type.def.def"
+            },
+            "3": {
+              "name": "variable.parameter.def"
+            }
+          }
         }
       ]
     },
