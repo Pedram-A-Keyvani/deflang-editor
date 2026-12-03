@@ -5,6 +5,7 @@ const fs = require('fs');
 const path = require('path');
 
 const FLAG = /^(as\s+written|regex)\s+/;
+const MODIFIERS = /^(?:(?:internal|shared|verbatim)\s+)*/; // the core library's words in front of a definition
 const LANGUAGE_LINE = /^language\s+(\w+)\s*$/;
 // Fields of an entry (a `language`, `flag`, `modifier` or `statement`). `does` and
 // `hook` can hold a body in another language, like a def's line can.
@@ -32,8 +33,10 @@ function addFlag(flags, text) {
 
 // `def say A0`, `python[written] A0 is A1`, `html greeting A0`: a definition line
 // starts with its language (def is one), then flags in brackets or as words, then
-// the pattern. The old reader only found lines starting with the word `def`.
-function parseDefinitionLine(line, languages) {
+// the pattern; modifiers may stand in front. The old reader only found lines
+// starting with the word `def`.
+function parseDefinitionLine(text, languages) {
+  const line = text.slice(MODIFIERS.exec(text)[0].length);
   const known = new Set(['def', ...languages]);
   const names = [...known].sort((a, b) => b.length - a.length);
   const start = new RegExp('^(' + names.map(escapeRegex).join('|') + ')(\\[[^\\]]*\\])?(?=\\s)').exec(line);
@@ -150,6 +153,7 @@ function indexText(file, text, languages = languageNames([text])) {
   let inHtml = null;           // the def or field line of the HTML body being read
   let entryBody = null;        // the entry field whose body is being read
   const pythonLines = new Set(); // lines in another language: Python or HTML bodies
+  const definitionLines = new Set(); // lines that start a definition
   const htmlLines = new Map();   // HTML body line -> its def or field line
   const entryBodies = new Map(); // body line -> its `does`/`hook` field
   const languageLines = [];      // { name, line } of each `language NAME`
@@ -199,6 +203,7 @@ function indexText(file, text, languages = languageNames([text])) {
     if ((m = /^argument\s+is\s+(.+?)\s*$/.exec(line))) { argumentName = m[1]; return; }
     if ((m = /^comment\s+is\s+(.+?)\s*$/.exec(line))) { comment = m[1]; return; }
     if (parsed) {
+      definitionLines.add(number);
       const { language, flags, pattern: rest } = parsed;
       // a body in another language (Python, HTML, ...): no def-lang phrases or variables in it
       inPython = language !== 'def';
@@ -217,7 +222,7 @@ function indexText(file, text, languages = languageNames([text])) {
       if (pattern) defs.push({ file, line: number, text: line.trim(), pattern: m[1].trim(), alias: true, ...pattern });
     }
   });
-  return { file, defs, entries, lines, pythonLines, htmlLines, languageLines, commentLines, sequence, entryBodies };
+  return { file, defs, entries, lines, pythonLines, definitionLines, htmlLines, languageLines, commentLines, sequence, entryBodies };
 }
 
 // Every match of a def on a line, with greedy and with lazy arguments.

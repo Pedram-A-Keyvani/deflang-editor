@@ -22,6 +22,8 @@ LANGUAGES = {  # flag word -> (VS Code grammar scope, VS Code language id)
     "toml": ("source.toml", "toml"),
 }
 FLAG = r"(?:as\s+written|regex|" + "|".join(LANGUAGES) + ")"
+WORD_FLAG = r"(?:as\s+written|regex)"  # a flag after the language: `python as written X`
+MODIFIER = r"(?:internal|shared|verbatim)"  # the core library's words in front of a definition
 CYCLES = r"(?:file|line|define|call|body|scope)"
 PHASES = r"(?:start|end|error)"
 NUMBER_WORDS = ("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen "
@@ -53,15 +55,23 @@ VIEW_TAG = {
 
 
 def body_rule(name, scope):
-    """def ... NAME ...: the indented body below is written in that language."""
+    """NAME[flags] PATTERN, or the older `def NAME PATTERN`: the indented body below
+    is written in that language."""
     inner = ([VIEW_TAG] if name == "html" else []) + [{"include": scope}]
+    old = rf"(def)(\[[^\]]*\])?\s+(?=(?:{FLAG}\s+)*{name}\s)((?:{FLAG}\s+)+)"
+    new = rf"({name})(\[[^\]]*\])?\s+(?=\S)((?:{WORD_FLAG}\s+)*)"
     return {
         "name": f"meta.def.{name}.def",
-        "begin": rf"^(def)\s+(?=(?:{FLAG}\s+)*{name}\s)((?:{FLAG}\s+)+)(.*)$",
+        "begin": rf"^((?:{MODIFIER}\s+)*)(?:{old}|{new})(.*)$",
         "beginCaptures": {
-            "1": {"name": "storage.type.def.def"},
-            "2": {"patterns": [{"include": "#flags"}]},
-            "3": {"patterns": [{"include": "#pattern"}]},
+            "1": {"name": "storage.modifier.def"},
+            "2": {"name": "storage.type.def.def"},
+            "3": {"patterns": [{"include": "#bracket-flags"}]},
+            "4": {"patterns": [{"include": "#flags"}]},
+            "5": {"name": "storage.type.def.def"},
+            "6": {"patterns": [{"include": "#bracket-flags"}]},
+            "7": {"patterns": [{"include": "#flags"}]},
+            "8": {"patterns": [{"include": "#pattern"}]},
         },
         "end": r"^(?=\S)",
         "patterns": [{"name": f"meta.embedded.block.{name}", "begin": r"^(?=[ \t])", "end": r"^(?=\S)", "patterns": inner}],
@@ -121,10 +131,11 @@ grammar = {
         {"include": "#expression"},
     ],
     "repository": {
-        # language NAME: its fields are def-lang; does/hook fields open their own bodies
+        # an entry (language NAME, modifier NAME, ...): its fields are def-lang; does/hook
+        # fields open their own bodies
         "language-line": {
             "name": "meta.language.def",
-            "begin": r"^(language)\s+(\w+)\s*$",
+            "begin": r"^(language|flag|modifier|statement)\s+(\w+)\s*$",
             "beginCaptures": {"1": {"name": "storage.type.def.def"}, "2": {"name": "storage.modifier.def"}},
             "end": r"^(?=\S)",
             "patterns": [
@@ -140,11 +151,13 @@ grammar = {
 
         # def ... : the indented body below is def-lang (handled by the top-level patterns)
         "def": {
-            "match": rf"^(def)\s+((?:{FLAG}\s+)*)(.*)$",
+            "match": rf"^((?:{MODIFIER}\s+)*)(def)(\[[^\]]*\])?\s+((?:{FLAG}\s+)*)(.*)$",
             "captures": {
-                "1": {"name": "storage.type.def.def"},
-                "2": {"patterns": [{"include": "#flags"}]},
-                "3": {"patterns": [{"include": "#pattern"}]},
+                "1": {"name": "storage.modifier.def"},
+                "2": {"name": "storage.type.def.def"},
+                "3": {"patterns": [{"include": "#bracket-flags"}]},
+                "4": {"patterns": [{"include": "#flags"}]},
+                "5": {"patterns": [{"include": "#pattern"}]},
             },
         },
 
@@ -153,6 +166,15 @@ grammar = {
             "patterns": [
                 {"name": "storage.modifier.as-written.def", "match": r"as\s+written"},
                 {"name": "storage.modifier.def", "match": r"regex|" + "|".join(LANGUAGES)},
+            ]
+        },
+
+        # the flags in brackets: [written], [regex, later]
+        "bracket-flags": {
+            "patterns": [
+                {"name": "punctuation.section.brackets.def", "match": r"[\[\],]"},
+                {"name": "storage.modifier.as-written.def", "match": r"\b(?:as\s+)?written\b"},
+                {"name": "storage.modifier.def", "match": r"[^\[\],\s]+"},
             ]
         },
 

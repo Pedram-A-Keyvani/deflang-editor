@@ -534,7 +534,8 @@ function activate(context) {
           continue;
         }
         // def lines, `means` lines and `use` lines are coloured by the grammar; Python bodies by Python
-        if (current.pythonLines.has(n) || /^\s*(def\s|use\s|argument\s|comment\s|indent\s)/.test(line) || /^\S.*\smeans\s/.test(line)) continue;
+        if (current.pythonLines.has(n) || current.definitionLines.has(n) ||
+            /^\s*(def\s|use\s|argument\s|comment\s|indent\s)/.test(line) || /^\S.*\smeans\s/.test(line)) continue;
         const phrases = lib.phrasesIn(line, visible);
         const items = [...phrases.map(p => [...p, 0]), ...lib.variablesIn(line, names, phrases).map(v => [...v, 1])];
         for (const [start, end, type] of items.sort((a, b) => a[0] - b[0])) tokens.push(n, start, end - start, type, 0);

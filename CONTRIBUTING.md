@@ -8,7 +8,7 @@ interpreter selected by `def-lang.folder`.
 |---|---|
 | `extension.js` | connects everything to VS Code: commands, hover, Ctrl+click, Find All References, colours, IntelliSense, errors |
 | `lib.js` | reads `.def` files: definitions, phrases, variables, libraries, references (no VS Code in it) |
-| `tests/` | Node tests for the reference finder |
+| `tests/` | Node tests for the reference finder and the grammar |
 | `make_grammar.py` | writes `syntaxes/def.tmLanguage.json`, the colouring grammar |
 | `syntaxes/toml.tmLanguage.json` | TOML syntax colouring for `.toml` files and TOML bodies |
 | `toml-language-configuration.json` | TOML comments, brackets and quotes |
