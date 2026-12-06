@@ -5,7 +5,7 @@ const fs = require('fs');
 const path = require('path');
 
 const FLAG = /^(as\s+written|regex)\s+/;
-const MODIFIERS = /^(?:(?:internal|shared|verbatim)\s+)*/; // the core library's words in front of a definition
+const MODIFIERS = /^(?:(?:internal|shared|verbatim|beside|naming)\s+)*/; // words in front of a definition
 const LANGUAGE_LINE = /^language\s+(\w+)\s*$/;
 // Fields of an entry (a `language`, `flag`, `modifier` or `statement`). `does` and
 // `hook` can hold a body in another language, like a def's line can.
@@ -36,8 +36,9 @@ function addFlag(flags, text) {
 // the pattern; modifiers may stand in front. The old reader only found lines
 // starting with the word `def`.
 function parseDefinitionLine(text, languages) {
-  const line = text.slice(MODIFIERS.exec(text)[0].length);
-  const known = new Set(['def', ...languages]);
+  // `kernel each for each A0 in A1 : A2` gives the phrase `for each A0 in A1 : A2` to what the compiler does itself
+  const line = text.slice(MODIFIERS.exec(text)[0].length).replace(/^kernel\s+(?:set|choose|each|repeat|while)\s+/, 'def ');
+  const known = new Set(['def', 'ccode', ...languages]);
   const names = [...known].sort((a, b) => b.length - a.length);
   const start = new RegExp('^(' + names.map(escapeRegex).join('|') + ')(\\[[^\\]]*\\])?(?=\\s)').exec(line);
   if (!start) return null;

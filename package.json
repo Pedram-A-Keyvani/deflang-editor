@@ -2,7 +2,7 @@
   "name": "def-lang",
   "displayName": "def-lang",
   "description": "The def-lang language: edit .def programs and TOML configuration, with IntelliSense for library and settings files",
-  "version": "0.56.0",
+  "version": "0.57.0",
   "publisher": "def-lang",
   "license": "MIT",
   "engines": {
@@ -67,7 +67,8 @@
           "meta.embedded.block.shell": "shellscript",
           "meta.embedded.block.bash": "shellscript",
           "meta.embedded.block.yaml": "yaml",
-          "meta.embedded.block.toml": "toml"
+          "meta.embedded.block.toml": "toml",
+          "meta.embedded.block.c": "c"
         }
       },
       {
@@ -351,6 +352,11 @@
           "default": "",
           "description": "Colour of the hover underline under the parts that fill a def's arguments, as #rrggbb (in settings.json, click its colour box to pick one). A theme colour id (like charts.blue) works too. Empty: the palette's gold dashes, for light and dark themes.",
           "format": "color-hex"
+        },
+        "def-lang.deflang": {
+          "type": "string",
+          "default": "",
+          "description": "The deflang compiler (the C one, in the deflang-c folder) that runs programs: its full path. Empty: the one on your PATH. Programs of the old interpreter (a folder with libraries.toml) still run with def-lang.python."
         },
         "def-lang.python": {
           "type": "string",

@@ -44,7 +44,12 @@ or in VS Code: Extensions view → def-lang → **Uninstall**.
 
 ## Before you start
 
-It runs the def-lang interpreter, with Python 3.11 or newer. When it starts, it looks
+**The C compiler.** A program without a `libraries.toml` runs with `deflang run`, the
+compiler in `deflang-c` (it needs `gcc`): set `def-lang.deflang` to its full path, or put
+it on your PATH. Files of the new library (`ccode` words with C bodies, `cshared`, and
+`kernel` lines) are coloured, with their C bodies as C.
+
+**The old interpreter.** A program with a `libraries.toml` runs the def-lang interpreter, with Python 3.11 or newer. When it starts, it looks
 for the interpreter: the `def-lang.folder` setting, your shell's `def-lang` alias, or
 an installed deflang. If it doesn't find one, it asks, at every start until it is set
 up (**Not now** waits for the next start; **Don't ask again** lasts until the next

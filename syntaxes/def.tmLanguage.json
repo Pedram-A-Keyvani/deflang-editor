@@ -85,6 +85,15 @@
       "include": "#toml-def"
     },
     {
+      "include": "#ccode-def"
+    },
+    {
+      "include": "#cshared-block"
+    },
+    {
+      "include": "#kernel-line"
+    },
+    {
       "include": "#def"
     },
     {
@@ -638,7 +647,7 @@
     },
     "python-def": {
       "name": "meta.def.python.def",
-      "begin": "^((?:(?:internal|shared|verbatim)\\s+)*)(?:(def)(\\[[^\\]]*\\])?\\s+(?=(?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)*python\\s)((?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)+)|(python)(\\[[^\\]]*\\])?\\s+(?=\\S)((?:(?:as\\s+written|regex)\\s+)*))(.*)$",
+      "begin": "^((?:(?:internal|shared|verbatim|beside|naming)\\s+)*)(?:(def)(\\[[^\\]]*\\])?\\s+(?=(?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)*python\\s)((?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)+)|(python)(\\[[^\\]]*\\])?\\s+(?=\\S)((?:(?:as\\s+written|regex)\\s+)*))(.*)$",
       "beginCaptures": {
         "1": {
           "name": "storage.modifier.def"
@@ -701,7 +710,7 @@
     },
     "html-def": {
       "name": "meta.def.html.def",
-      "begin": "^((?:(?:internal|shared|verbatim)\\s+)*)(?:(def)(\\[[^\\]]*\\])?\\s+(?=(?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)*html\\s)((?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)+)|(html)(\\[[^\\]]*\\])?\\s+(?=\\S)((?:(?:as\\s+written|regex)\\s+)*))(.*)$",
+      "begin": "^((?:(?:internal|shared|verbatim|beside|naming)\\s+)*)(?:(def)(\\[[^\\]]*\\])?\\s+(?=(?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)*html\\s)((?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)+)|(html)(\\[[^\\]]*\\])?\\s+(?=\\S)((?:(?:as\\s+written|regex)\\s+)*))(.*)$",
       "beginCaptures": {
         "1": {
           "name": "storage.modifier.def"
@@ -787,7 +796,7 @@
     },
     "css-def": {
       "name": "meta.def.css.def",
-      "begin": "^((?:(?:internal|shared|verbatim)\\s+)*)(?:(def)(\\[[^\\]]*\\])?\\s+(?=(?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)*css\\s)((?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)+)|(css)(\\[[^\\]]*\\])?\\s+(?=\\S)((?:(?:as\\s+written|regex)\\s+)*))(.*)$",
+      "begin": "^((?:(?:internal|shared|verbatim|beside|naming)\\s+)*)(?:(def)(\\[[^\\]]*\\])?\\s+(?=(?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)*css\\s)((?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)+)|(css)(\\[[^\\]]*\\])?\\s+(?=\\S)((?:(?:as\\s+written|regex)\\s+)*))(.*)$",
       "beginCaptures": {
         "1": {
           "name": "storage.modifier.def"
@@ -850,7 +859,7 @@
     },
     "javascript-def": {
       "name": "meta.def.javascript.def",
-      "begin": "^((?:(?:internal|shared|verbatim)\\s+)*)(?:(def)(\\[[^\\]]*\\])?\\s+(?=(?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)*javascript\\s)((?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)+)|(javascript)(\\[[^\\]]*\\])?\\s+(?=\\S)((?:(?:as\\s+written|regex)\\s+)*))(.*)$",
+      "begin": "^((?:(?:internal|shared|verbatim|beside|naming)\\s+)*)(?:(def)(\\[[^\\]]*\\])?\\s+(?=(?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)*javascript\\s)((?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)+)|(javascript)(\\[[^\\]]*\\])?\\s+(?=\\S)((?:(?:as\\s+written|regex)\\s+)*))(.*)$",
       "beginCaptures": {
         "1": {
           "name": "storage.modifier.def"
@@ -913,7 +922,7 @@
     },
     "rust-def": {
       "name": "meta.def.rust.def",
-      "begin": "^((?:(?:internal|shared|verbatim)\\s+)*)(?:(def)(\\[[^\\]]*\\])?\\s+(?=(?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)*rust\\s)((?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)+)|(rust)(\\[[^\\]]*\\])?\\s+(?=\\S)((?:(?:as\\s+written|regex)\\s+)*))(.*)$",
+      "begin": "^((?:(?:internal|shared|verbatim|beside|naming)\\s+)*)(?:(def)(\\[[^\\]]*\\])?\\s+(?=(?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)*rust\\s)((?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)+)|(rust)(\\[[^\\]]*\\])?\\s+(?=\\S)((?:(?:as\\s+written|regex)\\s+)*))(.*)$",
       "beginCaptures": {
         "1": {
           "name": "storage.modifier.def"
@@ -976,7 +985,7 @@
     },
     "js-def": {
       "name": "meta.def.js.def",
-      "begin": "^((?:(?:internal|shared|verbatim)\\s+)*)(?:(def)(\\[[^\\]]*\\])?\\s+(?=(?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)*js\\s)((?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)+)|(js)(\\[[^\\]]*\\])?\\s+(?=\\S)((?:(?:as\\s+written|regex)\\s+)*))(.*)$",
+      "begin": "^((?:(?:internal|shared|verbatim|beside|naming)\\s+)*)(?:(def)(\\[[^\\]]*\\])?\\s+(?=(?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)*js\\s)((?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)+)|(js)(\\[[^\\]]*\\])?\\s+(?=\\S)((?:(?:as\\s+written|regex)\\s+)*))(.*)$",
       "beginCaptures": {
         "1": {
           "name": "storage.modifier.def"
@@ -1039,7 +1048,7 @@
     },
     "sql-def": {
       "name": "meta.def.sql.def",
-      "begin": "^((?:(?:internal|shared|verbatim)\\s+)*)(?:(def)(\\[[^\\]]*\\])?\\s+(?=(?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)*sql\\s)((?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)+)|(sql)(\\[[^\\]]*\\])?\\s+(?=\\S)((?:(?:as\\s+written|regex)\\s+)*))(.*)$",
+      "begin": "^((?:(?:internal|shared|verbatim|beside|naming)\\s+)*)(?:(def)(\\[[^\\]]*\\])?\\s+(?=(?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)*sql\\s)((?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)+)|(sql)(\\[[^\\]]*\\])?\\s+(?=\\S)((?:(?:as\\s+written|regex)\\s+)*))(.*)$",
       "beginCaptures": {
         "1": {
           "name": "storage.modifier.def"
@@ -1102,7 +1111,7 @@
     },
     "markdown-def": {
       "name": "meta.def.markdown.def",
-      "begin": "^((?:(?:internal|shared|verbatim)\\s+)*)(?:(def)(\\[[^\\]]*\\])?\\s+(?=(?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)*markdown\\s)((?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)+)|(markdown)(\\[[^\\]]*\\])?\\s+(?=\\S)((?:(?:as\\s+written|regex)\\s+)*))(.*)$",
+      "begin": "^((?:(?:internal|shared|verbatim|beside|naming)\\s+)*)(?:(def)(\\[[^\\]]*\\])?\\s+(?=(?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)*markdown\\s)((?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)+)|(markdown)(\\[[^\\]]*\\])?\\s+(?=\\S)((?:(?:as\\s+written|regex)\\s+)*))(.*)$",
       "beginCaptures": {
         "1": {
           "name": "storage.modifier.def"
@@ -1165,7 +1174,7 @@
     },
     "json-def": {
       "name": "meta.def.json.def",
-      "begin": "^((?:(?:internal|shared|verbatim)\\s+)*)(?:(def)(\\[[^\\]]*\\])?\\s+(?=(?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)*json\\s)((?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)+)|(json)(\\[[^\\]]*\\])?\\s+(?=\\S)((?:(?:as\\s+written|regex)\\s+)*))(.*)$",
+      "begin": "^((?:(?:internal|shared|verbatim|beside|naming)\\s+)*)(?:(def)(\\[[^\\]]*\\])?\\s+(?=(?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)*json\\s)((?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)+)|(json)(\\[[^\\]]*\\])?\\s+(?=\\S)((?:(?:as\\s+written|regex)\\s+)*))(.*)$",
       "beginCaptures": {
         "1": {
           "name": "storage.modifier.def"
@@ -1228,7 +1237,7 @@
     },
     "shell-def": {
       "name": "meta.def.shell.def",
-      "begin": "^((?:(?:internal|shared|verbatim)\\s+)*)(?:(def)(\\[[^\\]]*\\])?\\s+(?=(?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)*shell\\s)((?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)+)|(shell)(\\[[^\\]]*\\])?\\s+(?=\\S)((?:(?:as\\s+written|regex)\\s+)*))(.*)$",
+      "begin": "^((?:(?:internal|shared|verbatim|beside|naming)\\s+)*)(?:(def)(\\[[^\\]]*\\])?\\s+(?=(?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)*shell\\s)((?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)+)|(shell)(\\[[^\\]]*\\])?\\s+(?=\\S)((?:(?:as\\s+written|regex)\\s+)*))(.*)$",
       "beginCaptures": {
         "1": {
           "name": "storage.modifier.def"
@@ -1291,7 +1300,7 @@
     },
     "bash-def": {
       "name": "meta.def.bash.def",
-      "begin": "^((?:(?:internal|shared|verbatim)\\s+)*)(?:(def)(\\[[^\\]]*\\])?\\s+(?=(?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)*bash\\s)((?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)+)|(bash)(\\[[^\\]]*\\])?\\s+(?=\\S)((?:(?:as\\s+written|regex)\\s+)*))(.*)$",
+      "begin": "^((?:(?:internal|shared|verbatim|beside|naming)\\s+)*)(?:(def)(\\[[^\\]]*\\])?\\s+(?=(?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)*bash\\s)((?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)+)|(bash)(\\[[^\\]]*\\])?\\s+(?=\\S)((?:(?:as\\s+written|regex)\\s+)*))(.*)$",
       "beginCaptures": {
         "1": {
           "name": "storage.modifier.def"
@@ -1354,7 +1363,7 @@
     },
     "yaml-def": {
       "name": "meta.def.yaml.def",
-      "begin": "^((?:(?:internal|shared|verbatim)\\s+)*)(?:(def)(\\[[^\\]]*\\])?\\s+(?=(?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)*yaml\\s)((?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)+)|(yaml)(\\[[^\\]]*\\])?\\s+(?=\\S)((?:(?:as\\s+written|regex)\\s+)*))(.*)$",
+      "begin": "^((?:(?:internal|shared|verbatim|beside|naming)\\s+)*)(?:(def)(\\[[^\\]]*\\])?\\s+(?=(?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)*yaml\\s)((?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)+)|(yaml)(\\[[^\\]]*\\])?\\s+(?=\\S)((?:(?:as\\s+written|regex)\\s+)*))(.*)$",
       "beginCaptures": {
         "1": {
           "name": "storage.modifier.def"
@@ -1417,7 +1426,7 @@
     },
     "toml-def": {
       "name": "meta.def.toml.def",
-      "begin": "^((?:(?:internal|shared|verbatim)\\s+)*)(?:(def)(\\[[^\\]]*\\])?\\s+(?=(?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)*toml\\s)((?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)+)|(toml)(\\[[^\\]]*\\])?\\s+(?=\\S)((?:(?:as\\s+written|regex)\\s+)*))(.*)$",
+      "begin": "^((?:(?:internal|shared|verbatim|beside|naming)\\s+)*)(?:(def)(\\[[^\\]]*\\])?\\s+(?=(?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)*toml\\s)((?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)+)|(toml)(\\[[^\\]]*\\])?\\s+(?=\\S)((?:(?:as\\s+written|regex)\\s+)*))(.*)$",
       "beginCaptures": {
         "1": {
           "name": "storage.modifier.def"
@@ -1995,8 +2004,115 @@
         }
       ]
     },
+    "ccode-def": {
+      "name": "meta.ccode.def",
+      "begin": "^((?:(?:beside|naming)\\s+)*)(ccode)\\s+(.*)$",
+      "beginCaptures": {
+        "1": {
+          "name": "storage.modifier.def"
+        },
+        "2": {
+          "name": "storage.type.def.def"
+        },
+        "3": {
+          "patterns": [
+            {
+              "include": "#pattern"
+            }
+          ]
+        }
+      },
+      "end": "^(?=\\S)",
+      "patterns": [
+        {
+          "match": "^( {4}|\\t)(given)\\b(.*)$",
+          "captures": {
+            "2": {
+              "name": "keyword.control.def"
+            },
+            "3": {
+              "patterns": [
+                {
+                  "include": "#kinds"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "meta.embedded.block.c",
+          "begin": "^(?= {8}|\\t\\t)",
+          "end": "^(?! {8}|\\t\\t|\\s*$)",
+          "patterns": [
+            {
+              "include": "source.c"
+            }
+          ]
+        }
+      ]
+    },
+    "cshared-block": {
+      "name": "meta.cshared.def",
+      "begin": "^(cshared)\\s*$",
+      "beginCaptures": {
+        "1": {
+          "name": "storage.type.def.def"
+        }
+      },
+      "end": "^(?=\\S)",
+      "patterns": [
+        {
+          "name": "meta.embedded.block.c",
+          "begin": "^(?=[ \\t])",
+          "end": "^(?=\\S)",
+          "patterns": [
+            {
+              "include": "source.c"
+            }
+          ]
+        }
+      ]
+    },
+    "kernel-line": {
+      "match": "^(kernel)\\s+(set|choose|each|repeat|while)\\s+(.*)$",
+      "captures": {
+        "1": {
+          "name": "storage.type.def.def"
+        },
+        "2": {
+          "name": "keyword.control.def"
+        },
+        "3": {
+          "patterns": [
+            {
+              "include": "#pattern"
+            }
+          ]
+        }
+      }
+    },
+    "kinds": {
+      "patterns": [
+        {
+          "name": "keyword.control.def",
+          "match": "\\b(?:gives)\\b"
+        },
+        {
+          "name": "storage.modifier.def",
+          "match": "\\b(?:value|int|float|text|list|table|bool|range|nothing)\\b"
+        },
+        {
+          "name": "keyword.other.def",
+          "match": "\\bor\\b"
+        },
+        {
+          "name": "punctuation.separator.def",
+          "match": ","
+        }
+      ]
+    },
     "def": {
-      "match": "^((?:(?:internal|shared|verbatim)\\s+)*)(def)(\\[[^\\]]*\\])?\\s+((?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)*)(.*)$",
+      "match": "^((?:(?:internal|shared|verbatim|beside|naming)\\s+)*)(def)(\\[[^\\]]*\\])?\\s+((?:(?:as\\s+written|regex|python|html|css|javascript|rust|js|sql|markdown|json|shell|bash|yaml|toml)\\s+)*)(.*)$",
       "captures": {
         "1": {
           "name": "storage.modifier.def"

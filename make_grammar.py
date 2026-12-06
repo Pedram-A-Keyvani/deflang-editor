@@ -23,7 +23,7 @@ LANGUAGES = {  # flag word -> (VS Code grammar scope, VS Code language id)
 }
 FLAG = r"(?:as\s+written|regex|" + "|".join(LANGUAGES) + ")"
 WORD_FLAG = r"(?:as\s+written|regex)"  # a flag after the language: `python as written X`
-MODIFIER = r"(?:internal|shared|verbatim)"  # the core library's words in front of a definition
+MODIFIER = r"(?:internal|shared|verbatim|beside|naming)"  # words in front of a definition
 CYCLES = r"(?:file|line|define|call|body|scope)"
 PHASES = r"(?:start|end|error)"
 NUMBER_WORDS = ("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen "
@@ -124,6 +124,9 @@ grammar = {
         {"include": "#language-line"},
         *[{"include": f"#hook-{name}-line"} for name in LANGUAGES],
         *[{"include": f"#{name}-def"} for name in LANGUAGES],
+        {"include": "#ccode-def"},
+        {"include": "#cshared-block"},
+        {"include": "#kernel-line"},
         {"include": "#def"},
         {"include": "#statement"},
         {"include": "#means"},
@@ -148,6 +151,52 @@ grammar = {
            for name, (scope, _) in LANGUAGES.items()},
         **{f"{name}-def": body_rule(name, scope) for name, (scope, _) in LANGUAGES.items()},
         **{f"hook-{name}-line": hook_rule(name, scope) for name, (scope, _) in LANGUAGES.items()},
+
+        # ccode PHRASE: `given KINDS, gives KIND` lines (four spaces), each with a body in C below it
+        "ccode-def": {
+            "name": "meta.ccode.def",
+            "begin": r"^((?:(?:beside|naming)\s+)*)(ccode)\s+(.*)$",
+            "beginCaptures": {
+                "1": {"name": "storage.modifier.def"},
+                "2": {"name": "storage.type.def.def"},
+                "3": {"patterns": [{"include": "#pattern"}]},
+            },
+            "end": r"^(?=\S)",
+            "patterns": [
+                {
+                    "match": r"^( {4}|\t)(given)\b(.*)$",
+                    "captures": {"2": {"name": "keyword.control.def"}, "3": {"patterns": [{"include": "#kinds"}]}},
+                },
+                {"name": "meta.embedded.block.c", "begin": r"^(?= {8}|\t\t)", "end": r"^(?! {8}|\t\t|\s*$)",
+                 "patterns": [{"include": "source.c"}]},
+            ],
+        },
+        # C that the words of a library share
+        "cshared-block": {
+            "name": "meta.cshared.def",
+            "begin": r"^(cshared)\s*$",
+            "beginCaptures": {"1": {"name": "storage.type.def.def"}},
+            "end": r"^(?=\S)",
+            "patterns": [{"name": "meta.embedded.block.c", "begin": r"^(?=[ \t])", "end": r"^(?=\S)",
+                          "patterns": [{"include": "source.c"}]}],
+        },
+        # kernel set A0 is A1: what the compiler does itself, with the phrase that asks for it
+        "kernel-line": {
+            "match": r"^(kernel)\s+(set|choose|each|repeat|while)\s+(.*)$",
+            "captures": {
+                "1": {"name": "storage.type.def.def"},
+                "2": {"name": "keyword.control.def"},
+                "3": {"patterns": [{"include": "#pattern"}]},
+            },
+        },
+        "kinds": {
+            "patterns": [
+                {"name": "keyword.control.def", "match": r"\b(?:gives)\b"},
+                {"name": "storage.modifier.def", "match": r"\b(?:value|int|float|text|list|table|bool|range|nothing)\b"},
+                {"name": "keyword.other.def", "match": r"\bor\b"},
+                {"name": "punctuation.separator.def", "match": r","},
+            ]
+        },
 
         # def ... : the indented body below is def-lang (handled by the top-level patterns)
         "def": {
@@ -303,7 +352,8 @@ check(grammar)
 package_path = Path(__file__).parent / "package.json"
 package = json.loads(package_path.read_text())
 package["contributes"]["grammars"][0]["embeddedLanguages"] = {
-    f"meta.embedded.block.{name}": language for name, (_, language) in LANGUAGES.items()}
+    **{f"meta.embedded.block.{name}": language for name, (_, language) in LANGUAGES.items()},
+    "meta.embedded.block.c": "c"}
 package_path.write_text(json.dumps(package, indent=2, ensure_ascii=False) + "\n")
 
 path = Path(__file__).parent / "syntaxes" / "def.tmLanguage.json"

@@ -939,6 +939,14 @@ function addAlias(folder, python) {
 
 const quote = text => '"' + text.replace(/(["\\$`])/g, '\\$1') + '"';
 
+// The deflang compiler written in C: the def-lang.deflang setting, else the one on PATH.
+function deflangCommand() {
+  const setting = (vscode.workspace.getConfiguration('def-lang').get('deflang') || '').trim();
+  return setting ? quote(setting) : 'deflang';
+}
+// A program of the old interpreter keeps a libraries.toml beside its main.def.
+const usesOldInterpreter = folder => fsNode.existsSync(pathNode.join(folder, 'libraries.toml'));
+
 // A terminal that runs your def-lang interpreter; one per name, a new run replaces it.
 function terminal(context, name, cwd) {
   for (const old of vscode.window.terminals) if (old.name === name) old.dispose();
@@ -961,12 +969,17 @@ function registerCommands(context) {
     if (!file || !file.endsWith('.def')) return vscode.window.showInformationMessage('Open a .def file to run it.');
     const document = vscode.workspace.textDocuments.find(d => d.uri.fsPath === file);
     if (document && document.isDirty) await document.save();
-    if (!pythonIsReady()) return;
     // a file of a package runs the package (its main.def); a library's file isn't a program
     const home = lib.packageFolder(file);
     const target = home && !fsNode.existsSync(pathNode.join(home, 'library.toml')) ? home : file;
-    terminal(context, 'def-lang: ' + pathNode.basename(target), lib.programFolder(file))
-      .sendText(`${pythonCommand()} -m deflang run ${quote(target)}`);
+    const folder = lib.programFolder(file);
+    if (folder && usesOldInterpreter(folder)) {
+      if (!pythonIsReady()) return;
+      return terminal(context, 'def-lang: ' + pathNode.basename(target), folder)
+        .sendText(`${pythonCommand()} -m deflang run ${quote(target)}`);
+    }
+    terminal(context, 'def-lang: ' + pathNode.basename(target), folder)
+      .sendText(`${deflangCommand()} run ${quote(target)}`);
   })));
 
   context.subscriptions.push(vscode.commands.registerCommand('def-lang.checkForUpdates', logged('check for updates', () => checkForUpdates(context, true))));

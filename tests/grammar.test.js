@@ -29,6 +29,21 @@ test('a definition line opens a body in its language', () => {
   ]) assert.deepEqual(bodyOf(line), [language], line);
 });
 
+test('a ccode word opens C bodies under its given lines, and cshared opens C', () => {
+  const ccode = new RegExp(grammar.repository['ccode-def'].begin);
+  for (const line of ['ccode A0 + A1', 'beside ccode A0 - A1', 'naming ccode give A0', 'ccode a new table'])
+    assert.ok(ccode.test(line), line);
+  for (const line of ['def A0 squared', 'say ccode', '    ccode A0', '// ccode A0 + A1']) assert.ok(!ccode.test(line), line);
+  assert.ok(new RegExp(grammar.repository['cshared-block'].begin).test('cshared'));
+  const given = new RegExp(grammar.repository['ccode-def'].patterns[0].match);
+  assert.ok(given.test('    given int, int, gives bool'));
+  assert.ok(!given.test('        return A0 > A1;'));
+  const kernel = new RegExp(grammar.repository['kernel-line'].match);
+  assert.ok(kernel.test('kernel each for each A0 in A1 : A2'));
+  assert.ok(kernel.test('kernel repeat repeat A0 times : A1'));
+  assert.equal(grammar.repository['ccode-def'].patterns[1].patterns[0].include, 'source.c');
+});
+
 test('a def-lang line opens no body in another language', () => {
   const def = new RegExp(grammar.repository.def.match);
   for (const line of ['def say A0', 'def[written] repeat A0 times : A1', 'internal def the secret',
