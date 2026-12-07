@@ -98,8 +98,8 @@ test('an HTML field: its uses and where it gets its value', () => {
 });
 
 test('the words of the C compiler have help where they start a definition', () => {
-  for (const [line, column, word] of [['ccode A0 + A1', 2, 'ccode'], ['beside ccode A0 - A1', 2, 'beside'], ['beside ccode A0 - A1', 10, 'ccode'],
-    ['naming ccode give A0', 3, 'naming'], ['cshared', 3, 'cshared'], ['    given int, int, gives bool', 6, 'given'],
+  for (const [line, column, word] of [['machine A0 + A1', 2, 'machine'], ['beside machine A0 - A1', 2, 'beside'], ['beside machine A0 - A1', 10, 'machine'],
+    ['naming machine give A0', 3, 'naming'], ['cshared', 3, 'cshared'], ['    given int, int, gives bool', 6, 'given'],
     ['    given int, int, gives bool', 22, 'gives'], ['kernel each for each A0 in A1 : A2', 2, 'kernel']])
     assert.equal((lib.compilerWordAt(line, column) || {}).word, word, line);
   for (const [line, column] of [['say beside', 6], ['def A0 given', 8], ['        return gives;', 11], ['cshared x', 3]])
@@ -116,9 +116,9 @@ test('hover help covers every compiler word in the library files', { skip: !fs.e
       const where = `${file}:${n + 1}: ${line}`;
       const words = [...line.matchAll(/[A-Za-z_][A-Za-z_0-9]*/g)];
       const expect = [];
-      if (/^(beside |naming )*(def|ccode|use|kernel|cshared)\b/.test(line)) {
+      if (/^(beside |naming )*(def|machine|use|kernel|cshared)\b/.test(line)) {
         const tokens = line.split(/\s+/);
-        for (const w of tokens) { if (['beside', 'naming', 'def', 'ccode', 'cshared', 'use', 'kernel'].includes(w)) expect.push(w); else break; }
+        for (const w of tokens) { if (['beside', 'naming', 'def', 'machine', 'cshared', 'use', 'kernel'].includes(w)) expect.push(w); else break; }
         if (tokens.includes('kernel')) expect.push(tokens[tokens.indexOf('kernel') + 1]);
       } else if (/^ {4}given\b/.test(line)) {
         for (const m of words) if (['given', 'gives', 'or'].includes(m[0]) || kinds.has(m[0])) expect.push(m[0]);
@@ -151,9 +151,9 @@ test('the words a library declares are found from where they are written', { ski
   const files = fs.readdirSync(dir).filter(n => n.endsWith('.def')).map(n => [path.join(dir, n), fs.readFileSync(path.join(dir, n), 'utf8')]);
   const indexes = indexFiles(files);
   const at = (text, needle) => lib.entryWordAt(text, text.indexOf(needle) + 1, indexes);
-  assert.equal(at('beside ccode A0 - A1', 'beside').entry.name, 'beside');
-  assert.equal(at('beside ccode A0 - A1', 'ccode').entry.name, 'ccode');
-  assert.equal(at('naming ccode give A0', 'naming').entry.kind, 'modifier');
+  assert.equal(at('beside machine A0 - A1', 'beside').entry.name, 'beside');
+  assert.equal(at('beside machine A0 - A1', 'machine').entry.name, 'machine');
+  assert.equal(at('naming machine give A0', 'naming').entry.kind, 'modifier');
   assert.equal(at('kernel set A0 is A1', 'set').entry.name, 'kernel set');
   assert.equal(at('cshared', 'cshared').entry.kind, 'statement');
   assert.equal(at('    for OP in > <', 'for').entry.kind, 'flag');
@@ -166,4 +166,13 @@ test('the C of an entry hook is not read as def-lang', { skip: !fs.existsSync(pa
   const text = fs.readFileSync(file, 'utf8');
   const index = lib.indexText(file, text, lib.languageNames([text]));
   text.split('\n').forEach((line, n) => { if (/^ {8}\S/.test(line)) assert.ok(index.pythonLines.has(n), `line ${n + 1} is C`); });
+});
+
+test('capital arguments and a family in brackets lead to their definition', { skip: !fs.existsSync(path.join(__dirname, '../../deflang-lib/core.def')) }, () => {
+  const file = path.join(__dirname, 'x.def');
+  const indexes = indexFiles([[file, 'machine[for SIGN in [>=, <]] A SIGN B\n    given int, int, gives bool\n        return A SIGN B;\ndef PERCENT percent of WHOLE\n    PERCENT\n']]);
+  for (const [line, needle, at] of [['x is a >= b', '>=', 0], ['x is a < b', '<', 0], ['say 5 percent of 80', 'percent', 3]]) {
+    const found = lib.findDefinitions(line, line.indexOf(needle), indexes);
+    assert.equal(found[0] && found[0].line, at, line);
+  }
 });

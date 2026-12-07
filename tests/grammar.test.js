@@ -29,7 +29,7 @@ test('a definition line opens a body in its language', () => {
   ]) assert.deepEqual(bodyOf(line), [language], line);
 });
 
-test('a ccode word opens C bodies under its given lines, and cshared opens C', () => {
+test('a C word opens C bodies under its given lines, and cshared opens C', () => {
   const ccode = new RegExp(grammar.repository['ccode-def'].begin);
   for (const line of ['ccode A0 + A1', 'beside ccode A0 - A1', 'naming ccode give A0', 'ccode a new table'])
     assert.ok(ccode.test(line), line);
@@ -79,4 +79,11 @@ test('every such line in the libraries is recognized', { skip: !fs.existsSync(LI
     }
   }
   assert.ok(found > 50, `only ${found} definitions found`);
+});
+
+test('machine words, with flags in brackets, open C bodies too', () => {
+  const machine = new RegExp(grammar.repository['machine-def'].begin);
+  for (const line of ['machine A * B', 'beside machine A = B', 'looser machine A then B', 'machine[for SIGN in [>=, >, <=, <]] A SIGN B'])
+    assert.ok(machine.test(line), line);
+  assert.equal(grammar.repository['machine-def'].patterns[1].patterns[0].include, 'source.c');
 });

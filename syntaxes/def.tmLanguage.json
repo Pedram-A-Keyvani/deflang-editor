@@ -85,6 +85,9 @@
       "include": "#toml-def"
     },
     {
+      "include": "#machine-def"
+    },
+    {
       "include": "#ccode-def"
     },
     {
@@ -2004,9 +2007,9 @@
         }
       ]
     },
-    "ccode-def": {
-      "name": "meta.ccode.def",
-      "begin": "^((?:(?:beside|naming)\\s+)*)(ccode)\\s+(.*)$",
+    "machine-def": {
+      "name": "meta.machine.def",
+      "begin": "^((?:(?:beside|naming|looser|tighter)\\s+)*)(machine)(\\[(?:[^\\[\\]]|\\[[^\\[\\]]*\\])*\\])?\\s+(.*)$",
       "beginCaptures": {
         "1": {
           "name": "storage.modifier.def"
@@ -2015,6 +2018,9 @@
           "name": "storage.type.def.def"
         },
         "3": {
+          "name": "keyword.other.def"
+        },
+        "4": {
           "patterns": [
             {
               "include": "#pattern"
@@ -2396,6 +2402,56 @@
         {
           "name": "punctuation.section.brackets.def",
           "match": "[\\[\\],]"
+        }
+      ]
+    },
+    "ccode-def": {
+      "name": "meta.ccode.def",
+      "begin": "^((?:(?:beside|naming|looser|tighter)\\s+)*)(ccode)(\\[(?:[^\\[\\]]|\\[[^\\[\\]]*\\])*\\])?\\s+(.*)$",
+      "beginCaptures": {
+        "1": {
+          "name": "storage.modifier.def"
+        },
+        "2": {
+          "name": "storage.type.def.def"
+        },
+        "3": {
+          "name": "keyword.other.def"
+        },
+        "4": {
+          "patterns": [
+            {
+              "include": "#pattern"
+            }
+          ]
+        }
+      },
+      "end": "^(?=\\S)",
+      "patterns": [
+        {
+          "match": "^( {4}|\\t)(given)\\b(.*)$",
+          "captures": {
+            "2": {
+              "name": "keyword.control.def"
+            },
+            "3": {
+              "patterns": [
+                {
+                  "include": "#kinds"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "meta.embedded.block.c",
+          "begin": "^(?= {8}|\\t\\t)",
+          "end": "^(?! {8}|\\t\\t|\\s*$)",
+          "patterns": [
+            {
+              "include": "source.c"
+            }
+          ]
         }
       ]
     }

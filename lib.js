@@ -46,14 +46,25 @@ function parseDefinitionLine(text, languages) {
   // `kernel each for each A0 in A1 : A2` gives the phrase `for each A0 in A1 : A2` to what the compiler does itself
   const modifiers = languages.modifiers ? new RegExp('^(?:(?:' + [...languages.modifiers].map(escapeRegex).join('|') + ')\\s+)*') : MODIFIERS;
   const line = text.slice(modifiers.exec(text)[0].length).replace(/^kernel\s+(?:set|choose|each|repeat|while)\s+/, 'def ');
-  const known = new Set(['def', 'ccode', ...languages]);
+  const known = new Set(['def', 'machine', ...languages]);
   const names = [...known].sort((a, b) => b.length - a.length);
-  const start = new RegExp('^(' + names.map(escapeRegex).join('|') + ')(\\[[^\\]]*\\])?(?=\\s)').exec(line);
+  const start = new RegExp('^(' + names.map(escapeRegex).join('|') + ')(?=[\\s\\[])').exec(line);
   if (!start) return null;
   let language = start[1];
   const flags = new Set();
-  if (start[2]) addFlag(flags, start[2].slice(1, -1));
-  let rest = line.slice(start[0].length).trim();
+  let after = start[0].length;
+  let family = null; // `[for SIGN in [>=, >]]`: one phrase for each item
+  if (line[after] === '[') {
+    let depth = 0, end = after;
+    do { depth += line[end] === '[' ? 1 : line[end] === ']' ? -1 : 0; end++; } while (depth && end < line.length);
+    if (depth) return null;
+    const inside = line.slice(after + 1, end - 1);
+    const made = /^\s*for\s+(.+?)\s+in\s+\[(.*)\]\s*$/.exec(inside);
+    if (made) family = { names: made[1].split(/\s+/), items: made[2].split(',').map(item => item.trim().split(/\s+/)) };
+    else addFlag(flags, inside);
+    after = end;
+  }
+  let rest = line.slice(after).trim();
   let flag;
   // `def python as written X`: `def` is the language keyword, `python` its body's language
   if (language === 'def' && (flag = /^(\w+)\s+/.exec(rest)) && known.has(flag[1])) {
@@ -66,7 +77,22 @@ function parseDefinitionLine(text, languages) {
   }
   if (!rest) return null;
   flags.add(language);
-  return { language, flags, pattern: rest };
+  return { language, flags, pattern: rest, family };
+}
+
+// The C compiler's arguments are words in capitals (`PERCENT percent of WHOLE`), also taken
+// as written (`(UNIT as written)`): number them from the left, as the patterns here expect.
+function numbered(pattern) {
+  const plain = pattern.replace(/\(\s*([A-Z][A-Z0-9_]*)\s+as\s+written\s*\)/g, '$1');
+  const words = plain.split(/\s+/);
+  const capital = word => /^[A-Z][A-Z0-9_]*$/.test(word);
+  if (!words.some(word => capital(word) && !/^A\d+$/.test(word))) return plain;
+  const names = [];
+  return words.map(word => {
+    if (!capital(word)) return word;
+    if (!names.includes(word)) names.push(word);
+    return 'A' + names.indexOf(word);
+  }).join(' ');
 }
 
 function closingParen(text, start) {
@@ -219,10 +245,11 @@ function indexText(file, text, languages = languageNames([text])) {
       inPython = language !== 'def';
       if (group === null) { group = number; sequence.push(['def', group]); }
       if (language === 'html') inHtml = group;
-      // `for OP in >= > <= <` under a ccode or def: one phrase for each value, as the compiler reads it
-      const family = /^ {4}for\s+(\w+)\s+in\s+(.+?)\s*$/.exec(lines[number + 1] || '');
-      const texts = family ? family[2].split(/\s+/).map(v => rest.replace(new RegExp('(?<![\\w])' + family[1] + '(?![\\w])', 'g'), () => v))
+      const family = parsed.family;
+      const made = family ? family.items.map(item => family.names.reduce((text, name, n) =>
+        text.replace(new RegExp('(?<![\\w])' + name + '(?![\\w])', 'g'), () => item[n] || name), rest))
         : flags.has('regex') ? rest.split(' or ') : [rest];
+      const texts = flags.has('regex') || argumentName !== 'A' ? made : made.map(numbered);
       for (const t of texts) {
         const pattern = compile(flags.has('regex') ? rawRegex(t.trim(), argumentName) : readableToRegex(t.trim(), argumentName));
         if (pattern) defs.push({ file, line: number, text: line.trim(), pattern: t.trim(), argumentName, group, flags, language, ...pattern });
@@ -1703,16 +1730,16 @@ function render(parts, formatted) {
 // The words the compiler reads itself in a library file: what each one means.
 const COMPILER_HELP = {
   def: 'A word written in def-lang: the lines under it are its body, and the last line that has a value gives the word its value.',
-  ccode: 'A word with a body in C. Under it, one `given KINDS, gives KIND` line for each kind of value it takes, and under that its C. The first version that fits runs.',
-  beside: 'In front of a `ccode` or `def`: the word sits on the same level as the one before it, so words of one level group from the left (`a - b - c`).',
-  naming: 'In front of a `ccode`: A0 is the name of a variable. The word gets the name as a text, and the name gets what the word gives (`give weight`).',
+  machine: 'A word with a body in C. Under it, one `given KINDS, gives KIND` line for each kind of value it takes, and under that its C. The first version that fits runs.',
+  beside: 'In front of a `machine` or `def`: the word sits on the same level as the one before it, so words of one level group from the left (`a - b - c`).',
+  naming: 'In front of a `machine`: A0 is the name of a variable. The word gets the name as a text, and the name gets what the word gives (`give weight`).',
   cshared: 'C that the words of this library share: helpers, includes, types.',
   kernel: 'What the compiler does itself, because only part of a line may run or a name is set: `kernel set`, `choose`, `each`, `repeat` or `while`, then the phrase that asks for it.',
   use: 'Loads a library: its words are read from here on. A word loaded earlier is looser: a line is split by it first.',
   given: 'The kinds of value this version of the word takes, one for each argument, in order. The first version whose kinds fit runs.',
   gives: 'The kind this version of the word gives back; `int or float` means it is one of those.',
   or: 'In `gives`: the word gives one of these kinds.',
-  for: 'Under a `ccode` or `def`: `for NAME in a b c` makes one word for each of a, b, c, with NAME written as each in the phrase and the body. The first is as written, the others sit beside it.',
+  for: '`machine[for SIGN in [>=, >]] A SIGN B` makes one word for each item, with SIGN written as it in the phrase and the body. The first is as written, the others sit beside it.',
   in: 'In `for NAME in a b c`: the values NAME takes, one word for each.',
   set: '`kernel set`: the phrase that names a variable and gives it a value; a list or table is kept as a copy of its own.',
   choose: '`kernel choose`: the phrase that gives one of two values; only the one chosen runs.',
@@ -1744,11 +1771,17 @@ function compilerWordAt(text, character) {
     const w = m[0];
     if (!COMPILER_HELP[w]) return null;
     const hit = { word: w, start: m.index, end: m.index + w.length };
-    const before = text.slice(0, m.index).trim().split(/\s+/).filter(Boolean);
+    // inside `[for NAME in [...]]` after the language
+    const flag = /^(?:\w+\s+)*\w+\[for\s+[\w ]+?\s+(in)\b/.exec(text);
+    if (indent === '' && flag) {
+      if (w === 'for' && text[m.index - 1] === '[') return hit;
+      if (w === 'in' && m.index === flag[0].length - 2) return hit;
+    }
+    const before = text.slice(0, m.index).replace(/\[.*$/, '').trim().split(/\s+/).filter(Boolean);
     const oneIn = /^( {4}|\t)$/.test(indent);
     if (indent === '') { // a definition line
       if (w === 'cshared') return text.trim() === 'cshared' ? hit : null;
-      if (['def', 'ccode', 'kernel', 'use'].includes(w)) return before.every(x => x === 'beside' || x === 'naming') && (w !== 'use' || before.length === 0) ? hit : null;
+      if (['def', 'machine', 'kernel', 'use'].includes(w)) return before.every(x => x === 'beside' || x === 'naming') && (w !== 'use' || before.length === 0) ? hit : null;
       if (w === 'beside' || w === 'naming') return before.every(x => x === 'beside' || x === 'naming') ? hit : null;
       return KERNEL_FORMS.has(w) && before.length === 1 && before[0] === 'kernel' ? hit : null;
     }
@@ -1757,7 +1790,6 @@ function compilerWordAt(text, character) {
       if (w === 'given') return before.length === 0 ? hit : null;
       return w === 'gives' || w === 'or' || KIND_WORDS.has(w) ? hit : null;
     }
-    if (/^\s+for\s+\w+\s+in\b/.test(text)) return (w === 'for' && before.length === 0) || (w === 'in' && before.length === 2) ? hit : null;
     return null;
   }
   return null;

@@ -124,6 +124,7 @@ grammar = {
         {"include": "#language-line"},
         *[{"include": f"#hook-{name}-line"} for name in LANGUAGES],
         *[{"include": f"#{name}-def"} for name in LANGUAGES],
+        {"include": "#machine-def"},
         {"include": "#ccode-def"},
         {"include": "#cshared-block"},
         {"include": "#kernel-line"},
@@ -152,14 +153,15 @@ grammar = {
         **{f"{name}-def": body_rule(name, scope) for name, (scope, _) in LANGUAGES.items()},
         **{f"hook-{name}-line": hook_rule(name, scope) for name, (scope, _) in LANGUAGES.items()},
 
-        # ccode PHRASE: `given KINDS, gives KIND` lines (four spaces), each with a body in C below it
-        "ccode-def": {
-            "name": "meta.ccode.def",
-            "begin": r"^((?:(?:beside|naming)\s+)*)(ccode)\s+(.*)$",
+        # machine PHRASE: `given KINDS, gives KIND` lines (four spaces), each with a body in C below it
+        "machine-def": {
+            "name": "meta.machine.def",
+            "begin": r"^((?:(?:beside|naming|looser|tighter)\s+)*)(machine)(\[(?:[^\[\]]|\[[^\[\]]*\])*\])?\s+(.*)$",
             "beginCaptures": {
                 "1": {"name": "storage.modifier.def"},
                 "2": {"name": "storage.type.def.def"},
-                "3": {"patterns": [{"include": "#pattern"}]},
+                "3": {"name": "keyword.other.def"},
+                "4": {"patterns": [{"include": "#pattern"}]},
             },
             "end": r"^(?=\S)",
             "patterns": [
@@ -346,6 +348,11 @@ def check(node):
         for value in node:
             check(value)
 
+
+_ccode = json.loads(json.dumps(grammar["repository"]["machine-def"]))
+_ccode["name"] = "meta.ccode.def"
+_ccode["begin"] = _ccode["begin"].replace("(machine)", "(ccode)")
+grammar["repository"]["ccode-def"] = _ccode
 
 check(grammar)
 # which embedded block is which VS Code language (for comments, brackets, ...)

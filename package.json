@@ -2,7 +2,7 @@
   "name": "def-lang",
   "displayName": "def-lang",
   "description": "The def-lang language: edit .def programs and TOML configuration, with IntelliSense for library and settings files",
-  "version": "0.57.6",
+  "version": "0.57.7",
   "publisher": "def-lang",
   "license": "MIT",
   "engines": {
@@ -342,6 +342,7 @@
           "languageId": "def-lang",
           "words": [
             "ccode",
+            "machine",
             "cshared",
             "deflang",
             "def-lang"
