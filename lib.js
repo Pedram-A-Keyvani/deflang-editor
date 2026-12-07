@@ -54,14 +54,26 @@ function parseDefinitionLine(text, languages) {
   const flags = new Set();
   let after = start[0].length;
   let family = null; // `[for SIGN in [>=, >]]`: one phrase for each item
+  const literal = []; // `[literal HTML]`: in capitals, but part of the phrase
   if (line[after] === '[') {
     let depth = 0, end = after;
     do { depth += line[end] === '[' ? 1 : line[end] === ']' ? -1 : 0; end++; } while (depth && end < line.length);
     if (depth) return null;
     const inside = line.slice(after + 1, end - 1);
-    const made = /^\s*for\s+(.+?)\s+in\s+\[(.*)\]\s*$/.exec(inside);
-    if (made) family = { names: made[1].split(/\s+/), items: made[2].split(',').map(item => item.trim().split(/\s+/)) };
-    else addFlag(flags, inside);
+    // the flags, split at the commas that are not inside a list
+    const each = [''];
+    for (let i = 0, deep = 0; i < inside.length; i++) {
+      deep += inside[i] === '[' ? 1 : inside[i] === ']' ? -1 : 0;
+      if (inside[i] === ',' && !deep) each.push('');
+      else each[each.length - 1] += inside[i];
+    }
+    for (const one of each) {
+      const made = /^\s*for\s+(.+?)\s+in\s+\[(.*)\]\s*$/.exec(one);
+      const words = /^\s*literal\s+(.+?)\s*$/.exec(one);
+      if (made) family = { names: made[1].split(/\s+/), items: made[2].split(',').map(item => item.trim().split(/\s+/)) };
+      else if (words) literal.push(...words[1].split(/\s+/));
+      else addFlag(flags, one);
+    }
     after = end;
   }
   let rest = line.slice(after).trim();
@@ -77,21 +89,24 @@ function parseDefinitionLine(text, languages) {
   }
   if (!rest) return null;
   flags.add(language);
-  return { language, flags, pattern: rest, family };
+  return { language, flags, pattern: rest, family, literal };
 }
 
 // The C compiler's arguments are words in capitals (`PERCENT percent of WHOLE`), also taken
 // as written (`(UNIT as written)`): number them from the left, as the patterns here expect.
-function numbered(pattern) {
+function numbered(pattern, literal = []) {
   const plain = pattern.replace(/\(\s*([A-Z][A-Z0-9_]*)\s+as\s+written\s*\)/g, '$1');
   const words = plain.split(/\s+/);
-  const capital = word => /^[A-Z][A-Z0-9_]*$/.test(word);
-  if (!words.some(word => capital(word) && !/^A\d+$/.test(word))) return plain;
+  // `"TEXT"` is an argument that takes a written text only
+  const bare = word => word.replace(/^"(.*)"$/, '$1');
+  const capital = word => /^[A-Z][A-Z0-9_]*$/.test(bare(word)) && !literal.includes(word);
+  if (!words.some(word => capital(word) && !/^A\d+$/.test(bare(word)))) return plain;
   const names = [];
   return words.map(word => {
     if (!capital(word)) return word;
-    if (!names.includes(word)) names.push(word);
-    return 'A' + names.indexOf(word);
+    if (!names.includes(bare(word))) names.push(bare(word));
+    const slot = 'A' + names.indexOf(bare(word));
+    return word === bare(word) ? slot : `"${slot}"`;
   }).join(' ');
 }
 
@@ -249,7 +264,7 @@ function indexText(file, text, languages = languageNames([text])) {
       const made = family ? family.items.map(item => family.names.reduce((text, name, n) =>
         text.replace(new RegExp('(?<![\\w])' + name + '(?![\\w])', 'g'), () => item[n] || name), rest))
         : flags.has('regex') ? rest.split(' or ') : [rest];
-      const texts = flags.has('regex') || argumentName !== 'A' ? made : made.map(numbered);
+      const texts = flags.has('regex') || argumentName !== 'A' ? made : made.map(text => numbered(text, parsed.literal));
       for (const t of texts) {
         const pattern = compile(flags.has('regex') ? rawRegex(t.trim(), argumentName) : readableToRegex(t.trim(), argumentName));
         if (pattern) defs.push({ file, line: number, text: line.trim(), pattern: t.trim(), argumentName, group, flags, language, ...pattern });
@@ -727,11 +742,11 @@ function referencesForHtml(reference, currentFile, indexes) {
 
 // `use def/web`: next to the file, then each folder above it (like the engine:
 // the file's folder, the program's folder, the project folder).
-// The folders of the C compiler's library (deflang-lib, with core.def in it) for a file:
+// The folders of the C compiler's library (deflang-lib, with languages.def in it) for a file:
 // $DEFLANG_LIB, else a deflang-lib folder beside the file's folder or any folder above it.
 function compilerLibraryFolders(file) {
   const found = [];
-  const add = folder => { if (folder && fs.existsSync(path.join(folder, 'core.def')) && !found.includes(folder)) found.push(folder); };
+  const add = folder => { if (folder && fs.existsSync(path.join(folder, 'languages.def')) && !found.includes(folder)) found.push(folder); };
   add(process.env.DEFLANG_LIB);
   for (let d = path.dirname(file); ; d = path.dirname(d)) {
     add(path.join(d, 'deflang-lib'));
@@ -1739,6 +1754,7 @@ const COMPILER_HELP = {
   given: 'The kinds of value this version of the word takes, one for each argument, in order. The first version whose kinds fit runs.',
   gives: 'The kind this version of the word gives back; `int or float` means it is one of those.',
   or: 'In `gives`: the word gives one of these kinds.',
+  literal: '`def[literal HTML] VALUE as HTML`: HTML is part of the phrase, though it is in capitals.',
   for: '`machine[for SIGN in [>=, >]] A SIGN B` makes one word for each item, with SIGN written as it in the phrase and the body. The first is as written, the others sit beside it.',
   in: 'In `for NAME in a b c`: the values NAME takes, one word for each.',
   set: '`kernel set`: the phrase that names a variable and gives it a value; a list or table is kept as a copy of its own.',
