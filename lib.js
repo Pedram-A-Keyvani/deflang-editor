@@ -6,23 +6,30 @@ const path = require('path');
 
 const FLAG = /^(as\s+written|regex)\s+/;
 const MODIFIERS = /^(?:(?:internal|shared|verbatim|beside|naming)\s+)*/; // words in front of a definition
-const LANGUAGE_LINE = /^language\s+(\w+)\s*$/;
+const LANGUAGE_LINE = /^language[ \t]+(\w+(?:[ \t]+\w+)*)[ \t]*$/;
 // Fields of an entry (a `language`, `flag`, `modifier` or `statement`). `does` and
 // `hook` can hold a body in another language, like a def's line can.
-const ENTRY_FIELD = /^(does|hook|words|editor|adapter|reading|replaces)\b/;
+const ENTRY_FIELD = /^(does|hook|on|words|editor|adapter|reading|replaces)\b/;
+const ON_FIELD = /^on\s+(\w+)\s+in\s+(\w+)\s*$/; // `on define in c`: the C of a hook, below
 const DOES_FIELD = /^does\s+in\s+(\w+)(?:\[[^\]]*\])?\s*$/;
 const HOOK_FIELD = /^hook\s+(\w+)\s+(\w+)\s+in\s+(\w+)(?:\[[^\]]*\])?\s*$/;
-const ENTRY_LINE = /^(language|flag|modifier|statement)\s+(\w+)\s*$/;
+const ENTRY_LINE = /^(language|flag|modifier|statement)[ \t]+(\w+(?:[ \t]+\w+)*)[ \t]*$/;
 
 // The languages declared with `language NAME` in these texts, plus Python (built in).
 function languageNames(texts) {
   const names = new Set(['python']);
-  for (const text of texts) for (const m of text.matchAll(/^language\s+(\w+)\s*$/gm)) names.add(m[1]);
+  // the modifiers any file declares go with the names: they stand in front of a language
+  names.modifiers = new Set(['internal', 'shared', 'verbatim', 'beside', 'naming']);
+  for (const text of texts) {
+    for (const m of text.matchAll(/^language[ \t]+(\w+(?:[ \t]+\w+)*)[ \t]*$/gm)) names.add(m[1]);
+    for (const m of text.matchAll(/^modifier[ \t]+(\w+)[ \t]*$/gm)) names.modifiers.add(m[1]);
+  }
   return names;
 }
 
 function escapeRegex(text) {
-  return text.replace(/[.*+?^${}()|[\]\\/-]/g, '\\$&');
+  // `-` is written \x2d: a plain `\-` is an error in unicode-mode patterns
+  return text.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&').replace(/-/g, '\\x2d');
 }
 
 function addFlag(flags, text) {
@@ -37,7 +44,8 @@ function addFlag(flags, text) {
 // starting with the word `def`.
 function parseDefinitionLine(text, languages) {
   // `kernel each for each A0 in A1 : A2` gives the phrase `for each A0 in A1 : A2` to what the compiler does itself
-  const line = text.slice(MODIFIERS.exec(text)[0].length).replace(/^kernel\s+(?:set|choose|each|repeat|while)\s+/, 'def ');
+  const modifiers = languages.modifiers ? new RegExp('^(?:(?:' + [...languages.modifiers].map(escapeRegex).join('|') + ')\\s+)*') : MODIFIERS;
+  const line = text.slice(modifiers.exec(text)[0].length).replace(/^kernel\s+(?:set|choose|each|repeat|while)\s+/, 'def ');
   const known = new Set(['def', 'ccode', ...languages]);
   const names = [...known].sort((a, b) => b.length - a.length);
   const start = new RegExp('^(' + names.map(escapeRegex).join('|') + ')(\\[[^\\]]*\\])?(?=\\s)').exec(line);
@@ -167,7 +175,8 @@ function indexText(file, text, languages = languageNames([text])) {
         // a field starts its own body; a sibling field ends the one before it
         const does = DOES_FIELD.exec(text);
         const hook = HOOK_FIELD.exec(text);
-        const language = does ? does[1] : hook ? hook[3] : null;
+        const on = ON_FIELD.exec(text);
+        const language = does ? does[1] : hook ? hook[3] : on ? on[2] : null;
         inPython = language !== null && language !== 'def';
         inHtml = language === 'html' ? number : null;
         entryBody = language === null ? null : {
@@ -198,7 +207,7 @@ function indexText(file, text, languages = languageNames([text])) {
     // `use FILE`, or `use NAMES from FILE`: either way FILE runs
     if ((m = /^use\s+(.+?)\s*$/.exec(line))) { const from = /\s+from\s+(\S+)$/.exec(m[1]); sequence.push(['import', from ? from[1] : m[1]]); return; }
     // `language NAME`: its body is the Python that runs that language
-    if ((m = LANGUAGE_LINE.exec(line))) { languageLines.push({ name: m[1], line: number }); inPython = true; return; }
+    if ((m = LANGUAGE_LINE.exec(line))) { languageLines.push({ name: m[1], line: number }); entries.push({ kind: 'language', name: m[1], file, line: number }); inPython = true; return; }
     // `modifier shared`, `statement comment`, ...: the entries a line can point at
     if ((m = ENTRY_LINE.exec(line))) { entries.push({ kind: m[1], name: m[2], file, line: number }); return; }
     if ((m = /^argument\s+is\s+(.+?)\s*$/.exec(line))) { argumentName = m[1]; return; }
@@ -210,7 +219,10 @@ function indexText(file, text, languages = languageNames([text])) {
       inPython = language !== 'def';
       if (group === null) { group = number; sequence.push(['def', group]); }
       if (language === 'html') inHtml = group;
-      const texts = flags.has('regex') ? rest.split(' or ') : [rest];
+      // `for OP in >= > <= <` under a ccode or def: one phrase for each value, as the compiler reads it
+      const family = /^ {4}for\s+(\w+)\s+in\s+(.+?)\s*$/.exec(lines[number + 1] || '');
+      const texts = family ? family[2].split(/\s+/).map(v => rest.replace(new RegExp('(?<![\\w])' + family[1] + '(?![\\w])', 'g'), () => v))
+        : flags.has('regex') ? rest.split(' or ') : [rest];
       for (const t of texts) {
         const pattern = compile(flags.has('regex') ? rawRegex(t.trim(), argumentName) : readableToRegex(t.trim(), argumentName));
         if (pattern) defs.push({ file, line: number, text: line.trim(), pattern: t.trim(), argumentName, group, flags, language, ...pattern });
@@ -688,10 +700,23 @@ function referencesForHtml(reference, currentFile, indexes) {
 
 // `use def/web`: next to the file, then each folder above it (like the engine:
 // the file's folder, the program's folder, the project folder).
+// The folders of the C compiler's library (deflang-lib, with core.def in it) for a file:
+// $DEFLANG_LIB, else a deflang-lib folder beside the file's folder or any folder above it.
+function compilerLibraryFolders(file) {
+  const found = [];
+  const add = folder => { if (folder && fs.existsSync(path.join(folder, 'core.def')) && !found.includes(folder)) found.push(folder); };
+  add(process.env.DEFLANG_LIB);
+  for (let d = path.dirname(file); ; d = path.dirname(d)) {
+    add(path.join(d, 'deflang-lib'));
+    if (path.dirname(d) === d) break;
+  }
+  return found;
+}
+
 function resolveImport(name, fromFile) {
   const here = path.dirname(fromFile);
   const program = programFolder(fromFile);
-  for (const dir of [here, program]) {
+  for (const dir of [here, program, ...compilerLibraryFolders(fromFile)]) {
     const candidate = path.join(dir, name + '.def');
     if (fs.existsSync(candidate)) return candidate;
   }
@@ -1675,37 +1700,111 @@ function render(parts, formatted) {
   return out.join('\n') + '\n';
 }
 
-// The words the C compiler reads itself in a library file: what each one means.
+// The words the compiler reads itself in a library file: what each one means.
 const COMPILER_HELP = {
+  def: 'A word written in def-lang: the lines under it are its body, and the last line that has a value gives the word its value.',
   ccode: 'A word with a body in C. Under it, one `given KINDS, gives KIND` line for each kind of value it takes, and under that its C. The first version that fits runs.',
   beside: 'In front of a `ccode` or `def`: the word sits on the same level as the one before it, so words of one level group from the left (`a - b - c`).',
   naming: 'In front of a `ccode`: A0 is the name of a variable. The word gets the name as a text, and the name gets what the word gives (`give weight`).',
   cshared: 'C that the words of this library share: helpers, includes, types.',
   kernel: 'What the compiler does itself, because only part of a line may run or a name is set: `kernel set`, `choose`, `each`, `repeat` or `while`, then the phrase that asks for it.',
-  given: 'The kinds of value this version of the word takes (value, int, float, text, list, table, bool, range, nothing), one for each argument.',
+  use: 'Loads a library: its words are read from here on. A word loaded earlier is looser: a line is split by it first.',
+  given: 'The kinds of value this version of the word takes, one for each argument, in order. The first version whose kinds fit runs.',
   gives: 'The kind this version of the word gives back; `int or float` means it is one of those.',
+  or: 'In `gives`: the word gives one of these kinds.',
+  for: 'Under a `ccode` or `def`: `for NAME in a b c` makes one word for each of a, b, c, with NAME written as each in the phrase and the body. The first is as written, the others sit beside it.',
+  in: 'In `for NAME in a b c`: the values NAME takes, one word for each.',
+  set: '`kernel set`: the phrase that names a variable and gives it a value; a list or table is kept as a copy of its own.',
+  choose: '`kernel choose`: the phrase that gives one of two values; only the one chosen runs.',
+  each: '`kernel each`: the phrase that runs what follows the colon, or the lines below, once for each item.',
+  repeat: '`kernel repeat`: the phrase that runs what follows the colon, or the lines below, a number of times.',
+  while: '`kernel while`: the phrase that runs what follows the colon, or the lines below, as long as a question is true.',
+  value: 'A value of any kind (C: `dl_value`).',
+  int: 'A whole number (C: `int64_t`).',
+  float: 'A number with a fraction (C: `double`).',
+  text: 'A text (C: `dl_text`).',
+  list: 'A list (C: `dl_list`).',
+  table: 'A table: values under names (C: `dl_table`).',
+  bool: 'True or false (C: `bool`).',
+  range: 'The whole numbers from one to another, only for counting through (C: `dl_range(first, last)` after `gives`).',
+  nothing: 'No value: after `given`, the word takes nothing; after `gives`, it gives nothing.',
 };
+const KIND_WORDS = new Set(['value', 'int', 'float', 'text', 'list', 'table', 'bool', 'range', 'nothing']);
+const KERNEL_FORMS = new Set(['set', 'choose', 'each', 'repeat', 'while']);
 // The compiler word under the cursor on a line of a library file, or null:
-// { word, start, end }. `ccode`, `beside`, `naming` and `kernel` start a definition,
-// `cshared` is a line of its own, `given` and `gives` are in the line under a `ccode`.
+// { word, start, end }. Definition words start a line (after beside and naming), `cshared`
+// is a line of its own, `given` lines and `for NAME in ...` lines are one level in,
+// and the C below them (two levels in) has no compiler words.
 function compilerWordAt(text, character) {
-  const word = /[A-Za-z_]+/g;
+  const indent = /^(\s*)/.exec(text)[1];
+  const word = /[A-Za-z_][A-Za-z_0-9]*/g;
   let m;
   while ((m = word.exec(text))) {
     if (character < m.index || character > m.index + m[0].length) continue;
     const w = m[0];
     if (!COMPILER_HELP[w]) return null;
-    const before = text.slice(0, m.index).trim();
-    const ok = w === 'cshared' ? text.trim() === 'cshared'
-      : w === 'given' ? /^\s+given\b/.test(text) && m.index === text.length - text.trimStart().length
-      : w === 'gives' ? /^\s+given\b/.test(text)
-      : /^((beside|naming)\s+)*$/.test(before + (before ? ' ' : ''));
-    return ok ? { word: w, start: m.index, end: m.index + w.length } : null;
+    const hit = { word: w, start: m.index, end: m.index + w.length };
+    const before = text.slice(0, m.index).trim().split(/\s+/).filter(Boolean);
+    const oneIn = /^( {4}|\t)$/.test(indent);
+    if (indent === '') { // a definition line
+      if (w === 'cshared') return text.trim() === 'cshared' ? hit : null;
+      if (['def', 'ccode', 'kernel', 'use'].includes(w)) return before.every(x => x === 'beside' || x === 'naming') && (w !== 'use' || before.length === 0) ? hit : null;
+      if (w === 'beside' || w === 'naming') return before.every(x => x === 'beside' || x === 'naming') ? hit : null;
+      return KERNEL_FORMS.has(w) && before.length === 1 && before[0] === 'kernel' ? hit : null;
+    }
+    if (!oneIn) return null;
+    if (/^\s+given\b/.test(text)) { // given KINDS, gives KIND or KIND
+      if (w === 'given') return before.length === 0 ? hit : null;
+      return w === 'gives' || w === 'or' || KIND_WORDS.has(w) ? hit : null;
+    }
+    if (/^\s+for\s+\w+\s+in\b/.test(text)) return (w === 'for' && before.length === 0) || (w === 'in' && before.length === 2) ? hit : null;
+    return null;
   }
   return null;
 }
 
+// The entry word under the cursor on a line: a modifier or language at the start of a definition
+// (`beside ccode A0 - A1`, `kernel set A0 is A1`), a statement (`cshared`), or a flag one level in
+// (`for OP in > <`), declared by `modifier`, `language`, `statement` or `flag` in a library.
+// { entry, start, end }, the entry being { kind, name, file, line }.
+function entryWordAt(text, column, indexes) {
+  const entries = indexes.flatMap(index => index.entries || []);
+  const indent = /^ */.exec(text)[0].length;
+  const named = (kinds, from) => entries
+    .filter(e => kinds.includes(e.kind) && text.startsWith(e.name, from) && (from + e.name.length === text.length || text[from + e.name.length] === ' '))
+    .sort((a, b) => b.name.length - a.name.length)[0];
+  let hit = null;
+  if (indent === 0) {
+    let at = 0;
+    for (;;) {
+      const entry = named(['modifier', 'language', 'statement'], at);
+      if (!entry) break;
+      if (column >= at && column <= at + entry.name.length) { hit = { entry, start: at, end: at + entry.name.length }; break; }
+      if (entry.kind !== 'modifier') break;
+      at += entry.name.length;
+      while (text[at] === ' ') at++;
+    }
+  } else if (indent === 4) {
+    const entry = named(['flag'], indent);
+    if (entry && column >= indent && column <= indent + entry.name.length) hit = { entry, start: indent, end: indent + entry.name.length };
+  }
+  return hit;
+}
+
+// The comment lines right above an entry's declaration: what it is, for hover.
+function entryDescription(index, line) {
+  const found = [];
+  for (let n = line - 1; n >= 0 && index.commentLines.has(n); n--) {
+    const marker = index.commentLines.get(n);
+    const text = index.lines[n].trimStart().slice(marker.length);
+    found.unshift(text.startsWith(' ') ? text.slice(1) : text);
+  }
+  return found.join('\n').trim();
+}
+
 module.exports = {
+  entryWordAt, entryDescription,
+  compilerLibraryFolders,
   COMPILER_HELP, compilerWordAt,
   FLAG_HELP, flagAt, KEY_HELP, keyAt, KERNEL_HELP, selfKeyAt, selfFieldAt, pythonSelfAt, PYTHON_OBJECTS, objectFieldAt, flagWarnings, wrapsOnLine,
   indexText, findDefinitions, findEntry, findVariable, findLinks, sourceOf, headerOf, descriptionOf, splitDescription, readableToRegex,

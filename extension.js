@@ -54,6 +54,19 @@ async function indexes(document) {
         }
       }
     }
+    // the C compiler's library (deflang-lib) beside the workspace or the open file: its words are the ones used
+    const starts = [...(vscode.workspace.workspaceFolders || []).map(f => pathNode.join(f.uri.fsPath, 'x.def')),
+      ...(document.uri.scheme === 'file' ? [document.uri.fsPath] : [])];
+    for (const start of starts) {
+      for (const folder of lib.compilerLibraryFolders(start)) {
+        for (const name of fsNode.readdirSync(folder).filter(n => n.endsWith('.def'))) {
+          const file = pathNode.join(folder, name);
+          if (!texts.has(file)) {
+            try { texts.set(file, fsNode.readFileSync(file, 'utf8')); } catch (error) { log.appendLine(`could not read ${file}: ${error}`); }
+          }
+        }
+      }
+    }
     const languages = lib.languageNames(texts.values());
     cache = new Map([...texts].map(([file, text]) => [file, lib.indexText(file, text, languages)]));
     log.appendLine(`found ${cache.size} .def files, ${[...cache.values()].reduce((n, i) => n + i.defs.length, 0)} definitions, languages: ${[...languages].join(', ')}`);
@@ -106,6 +119,9 @@ async function lookup(document, position) {
   const range = (start, end) => new vscode.Range(position.line, shift + start, position.line, shift + end);
   // only the defs of the files this file's program uses, like the engine
   const visible = lib.visibleIndexes(document.uri.fsPath, all);
+  // a word a library declares with `modifier`, `language`, `statement` or `flag`: its declaration
+  const entryWord = document.languageId === 'def-lang' && lib.entryWordAt(text, position.character - shift, visible);
+  if (entryWord) return { all, hits: [{ ...entryWord.entry }], range: range(entryWord.start, entryWord.end), solid: [range(entryWord.start, entryWord.end)], dotted: [] };
   const hits = lib.findDefinitions(text, position.character - shift, visible);
   if (hits.length) {
     const order = lib.defOrder(lib.orderStarts(document.uri.fsPath), all);
@@ -437,8 +453,18 @@ function activate(context) {
       const current = all.find(i => i.file === document.uri.fsPath);
       const ownLine = !current || (!lib.isComment(current, position.line) &&
         !current.pythonLines.has(position.line) && !current.htmlLines.has(position.line));
-      // a word of the C compiler (ccode, beside, cshared, given, ...): what it means
-      if (document.languageId === 'def-lang' && ownLine) {
+      // a word of the compiler (ccode, beside, cshared, given, int, ...): what it means; the lines
+      // under a ccode count as another language, but its given lines are the compiler's
+      if (document.languageId === 'def-lang' && current && ownLine) {
+        const entryWord = lib.entryWordAt(document.lineAt(position.line).text, position.character, lib.visibleIndexes(document.uri.fsPath, all));
+        if (entryWord) {
+          const owner = all.find(i => i.file === entryWord.entry.file);
+          const help = owner ? lib.entryDescription(owner, entryWord.entry.line) : '';
+          return new vscode.Hover(new vscode.MarkdownString(`**${entryWord.entry.name}** (${entryWord.entry.kind}): ${help || 'declared in ' + path.basename(entryWord.entry.file)}`),
+            new vscode.Range(position.line, entryWord.start, position.line, entryWord.end));
+        }
+      }
+      if (document.languageId === 'def-lang' && (!current || (!lib.isComment(current, position.line) && !current.htmlLines.has(position.line)))) {
         const word = lib.compilerWordAt(document.lineAt(position.line).text, position.character);
         if (word) return new vscode.Hover(new vscode.MarkdownString(`**${word.word}**: ${lib.COMPILER_HELP[word.word]}`),
           new vscode.Range(position.line, word.start, position.line, word.end));

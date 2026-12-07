@@ -105,3 +105,65 @@ test('the words of the C compiler have help where they start a definition', () =
   for (const [line, column] of [['say beside', 6], ['def A0 given', 8], ['        return gives;', 11], ['cshared x', 3]])
     assert.equal(lib.compilerWordAt(line, column), null, line);
 });
+
+// every compiler word of every library file has help, and the C bodies have none
+test('hover help covers every compiler word in the library files', { skip: !fs.existsSync(path.join(__dirname, '../../deflang-lib/core.def')) }, () => {
+  const folder = path.join(__dirname, '../../deflang-lib');
+  const kinds = new Set(['value', 'int', 'float', 'text', 'list', 'table', 'bool', 'range', 'nothing']);
+  let checked = 0;
+  for (const file of fs.readdirSync(folder).filter(f => f.endsWith('.def'))) {
+    for (const [n, line] of fs.readFileSync(path.join(folder, file), 'utf8').split('\n').entries()) {
+      const where = `${file}:${n + 1}: ${line}`;
+      const words = [...line.matchAll(/[A-Za-z_][A-Za-z_0-9]*/g)];
+      const expect = [];
+      if (/^(beside |naming )*(def|ccode|use|kernel|cshared)\b/.test(line)) {
+        const tokens = line.split(/\s+/);
+        for (const w of tokens) { if (['beside', 'naming', 'def', 'ccode', 'cshared', 'use', 'kernel'].includes(w)) expect.push(w); else break; }
+        if (tokens.includes('kernel')) expect.push(tokens[tokens.indexOf('kernel') + 1]);
+      } else if (/^ {4}given\b/.test(line)) {
+        for (const m of words) if (['given', 'gives', 'or'].includes(m[0]) || kinds.has(m[0])) expect.push(m[0]);
+      } else if (/^ {4}for \w+ in\b/.test(line)) expect.push('for', 'in');
+      for (const w of expect) {
+        const at = words.find(m => m[0] === w && !(w === 'in' && false));
+        const found = lib.compilerWordAt(line, at.index + 1);
+        assert.ok(found && found.word === w && lib.COMPILER_HELP[w], `no help for ${w} at ${where}`);
+        checked++;
+      }
+      if (/^ {8}/.test(line)) for (const m of words) assert.equal(lib.compilerWordAt(line, m.index + 1), null, `help inside C at ${where}`);
+    }
+  }
+  assert.ok(checked > 300, `only ${checked} words checked`);
+});
+
+test('every operator of the compiler library has a definition to jump to', { skip: !fs.existsSync(path.join(__dirname, '../../deflang-lib/core.def')) }, () => {
+  const dir = path.join(__dirname, '../../deflang-lib');
+  const files = fs.readdirSync(dir).filter(n => n.endsWith('.def')).map(n => [path.join(dir, n), fs.readFileSync(path.join(dir, n), 'utf8')]);
+  const indexes = indexFiles(files);
+  for (const op of ['+', '-', '*', '/', '=', '>=', '>', '<=', '<']) {
+    const line = `x is a ${op} b`;
+    const found = lib.findDefinitions(line, line.indexOf(` ${op} `) + 1, indexes);
+    assert.ok(found.length, `no definition for ${op}`);
+  }
+});
+
+test('the words a library declares are found from where they are written', { skip: !fs.existsSync(path.join(__dirname, '../../deflang-lib/entries.def')) }, () => {
+  const dir = path.join(__dirname, '../../deflang-lib');
+  const files = fs.readdirSync(dir).filter(n => n.endsWith('.def')).map(n => [path.join(dir, n), fs.readFileSync(path.join(dir, n), 'utf8')]);
+  const indexes = indexFiles(files);
+  const at = (text, needle) => lib.entryWordAt(text, text.indexOf(needle) + 1, indexes);
+  assert.equal(at('beside ccode A0 - A1', 'beside').entry.name, 'beside');
+  assert.equal(at('beside ccode A0 - A1', 'ccode').entry.name, 'ccode');
+  assert.equal(at('naming ccode give A0', 'naming').entry.kind, 'modifier');
+  assert.equal(at('kernel set A0 is A1', 'set').entry.name, 'kernel set');
+  assert.equal(at('cshared', 'cshared').entry.kind, 'statement');
+  assert.equal(at('    for OP in > <', 'for').entry.kind, 'flag');
+  assert.equal(at('say A0', 'say'), null);
+  assert.match(lib.entryDescription(indexes.find(i => i.file.endsWith('entries.def')), at('cshared', 'cshared').entry.line), /every word of the library shares/);
+});
+
+test('the C of an entry hook is not read as def-lang', { skip: !fs.existsSync(path.join(__dirname, '../../deflang-lib/entries.def')) }, () => {
+  const file = path.join(__dirname, '../../deflang-lib/entries.def');
+  const text = fs.readFileSync(file, 'utf8');
+  const index = lib.indexText(file, text, lib.languageNames([text]));
+  text.split('\n').forEach((line, n) => { if (/^ {8}\S/.test(line)) assert.ok(index.pythonLines.has(n), `line ${n + 1} is C`); });
+});
