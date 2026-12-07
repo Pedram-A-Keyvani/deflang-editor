@@ -96,3 +96,12 @@ test('an HTML field: its uses and where it gets its value', () => {
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('the words of the C compiler have help where they start a definition', () => {
+  for (const [line, column, word] of [['ccode A0 + A1', 2, 'ccode'], ['beside ccode A0 - A1', 2, 'beside'], ['beside ccode A0 - A1', 10, 'ccode'],
+    ['naming ccode give A0', 3, 'naming'], ['cshared', 3, 'cshared'], ['    given int, int, gives bool', 6, 'given'],
+    ['    given int, int, gives bool', 22, 'gives'], ['kernel each for each A0 in A1 : A2', 2, 'kernel']])
+    assert.equal((lib.compilerWordAt(line, column) || {}).word, word, line);
+  for (const [line, column] of [['say beside', 6], ['def A0 given', 8], ['        return gives;', 11], ['cshared x', 3]])
+    assert.equal(lib.compilerWordAt(line, column), null, line);
+});

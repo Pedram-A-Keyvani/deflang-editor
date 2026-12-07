@@ -437,6 +437,12 @@ function activate(context) {
       const current = all.find(i => i.file === document.uri.fsPath);
       const ownLine = !current || (!lib.isComment(current, position.line) &&
         !current.pythonLines.has(position.line) && !current.htmlLines.has(position.line));
+      // a word of the C compiler (ccode, beside, cshared, given, ...): what it means
+      if (document.languageId === 'def-lang' && ownLine) {
+        const word = lib.compilerWordAt(document.lineAt(position.line).text, position.character);
+        if (word) return new vscode.Hover(new vscode.MarkdownString(`**${word.word}**: ${lib.COMPILER_HELP[word.word]}`),
+          new vscode.Range(position.line, word.start, position.line, word.end));
+      }
       // a language key (an entry kind, a field, or a cycle/phase in a hook): its own help
       if (document.languageId === 'def-lang' && ownLine) {
         const key = lib.keyAt(document.lineAt(position.line).text, position.character);
@@ -661,6 +667,8 @@ function watchErrors(context) {
   const check = logged('errors', async document => {
     if (document.languageId !== 'def-lang' || document.uri.scheme !== 'file') return;
     const file = document.uri.fsPath;
+    // the old interpreter's check does not know the C compiler's words (ccode, cshared, kernel)
+    if (!belongsToOldInterpreter(file)) { diagnostics.delete(document.uri); return; }
     const number = (latest.get(file) || 0) + 1;
     latest.set(file, number);
     // a file of a package is part of its program; a library's own files have no main.def
@@ -946,6 +954,16 @@ function deflangCommand() {
 }
 // A program of the old interpreter keeps a libraries.toml beside its main.def.
 const usesOldInterpreter = folder => fsNode.existsSync(pathNode.join(folder, 'libraries.toml'));
+// Whether a file belongs to a program or library of the old interpreter: the nearest folder
+// above it with a main.def, libraries.toml or library.toml says so by having a libraries.toml
+// or library.toml. A file with none of these (the C compiler's) is not for the old interpreter.
+function belongsToOldInterpreter(file) {
+  for (let d = pathNode.dirname(file); ; d = pathNode.dirname(d)) {
+    const has = name => fsNode.existsSync(pathNode.join(d, name));
+    if (has('libraries.toml') || has('library.toml')) return true;
+    if (has('main.def') || pathNode.dirname(d) === d) return false;
+  }
+}
 
 // A terminal that runs your def-lang interpreter; one per name, a new run replaces it.
 function terminal(context, name, cwd) {

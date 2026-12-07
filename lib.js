@@ -1675,7 +1675,38 @@ function render(parts, formatted) {
   return out.join('\n') + '\n';
 }
 
+// The words the C compiler reads itself in a library file: what each one means.
+const COMPILER_HELP = {
+  ccode: 'A word with a body in C. Under it, one `given KINDS, gives KIND` line for each kind of value it takes, and under that its C. The first version that fits runs.',
+  beside: 'In front of a `ccode` or `def`: the word sits on the same level as the one before it, so words of one level group from the left (`a - b - c`).',
+  naming: 'In front of a `ccode`: A0 is the name of a variable. The word gets the name as a text, and the name gets what the word gives (`give weight`).',
+  cshared: 'C that the words of this library share: helpers, includes, types.',
+  kernel: 'What the compiler does itself, because only part of a line may run or a name is set: `kernel set`, `choose`, `each`, `repeat` or `while`, then the phrase that asks for it.',
+  given: 'The kinds of value this version of the word takes (value, int, float, text, list, table, bool, range, nothing), one for each argument.',
+  gives: 'The kind this version of the word gives back; `int or float` means it is one of those.',
+};
+// The compiler word under the cursor on a line of a library file, or null:
+// { word, start, end }. `ccode`, `beside`, `naming` and `kernel` start a definition,
+// `cshared` is a line of its own, `given` and `gives` are in the line under a `ccode`.
+function compilerWordAt(text, character) {
+  const word = /[A-Za-z_]+/g;
+  let m;
+  while ((m = word.exec(text))) {
+    if (character < m.index || character > m.index + m[0].length) continue;
+    const w = m[0];
+    if (!COMPILER_HELP[w]) return null;
+    const before = text.slice(0, m.index).trim();
+    const ok = w === 'cshared' ? text.trim() === 'cshared'
+      : w === 'given' ? /^\s+given\b/.test(text) && m.index === text.length - text.trimStart().length
+      : w === 'gives' ? /^\s+given\b/.test(text)
+      : /^((beside|naming)\s+)*$/.test(before + (before ? ' ' : ''));
+    return ok ? { word: w, start: m.index, end: m.index + w.length } : null;
+  }
+  return null;
+}
+
 module.exports = {
+  COMPILER_HELP, compilerWordAt,
   FLAG_HELP, flagAt, KEY_HELP, keyAt, KERNEL_HELP, selfKeyAt, selfFieldAt, pythonSelfAt, PYTHON_OBJECTS, objectFieldAt, flagWarnings, wrapsOnLine,
   indexText, findDefinitions, findEntry, findVariable, findLinks, sourceOf, headerOf, descriptionOf, splitDescription, readableToRegex,
   packageFolder, programFolder, libraryFolder, linkedFolders, listedLibraries, globalFolder, resolveImport, visibleIndexes, templateExpressionAt, wordAt, phrasesIn, defOrder, orderStarts, structureAt,
