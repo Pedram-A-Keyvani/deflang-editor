@@ -5,7 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const lib = require('./lib');
 
-const NAME = /[A-Za-z_][A-Za-z_0-9]*/g;
+const NAME = /[A-Za-z_][A-Za-z_0-9]*|\d+(?:\.\d+)?/g;
 const ARGUMENT = /^(A\d*|[A-Z][A-Z0-9_]+|[B-Z])$/;
 // `beside naming machine[flags] phrase`, `language[flags] phrase`, `kernel set phrase`
 const HEADER = /^((?:(?:beside|naming|looser|tighter)\s+)*)(def|machine|kernel\s+(?:set|choose|each|repeat|while))(\[(?:[^\[\]]|\[[^\]]*\])*\])?\s+(.+?)\s*$/;
@@ -115,27 +115,15 @@ function headersFor(file, folders = []) {
 }
 const linesOf = file => { try { return fs.readFileSync(file, 'utf8').split(/\r?\n/); } catch { return []; } };
 
-// Every level, loosest first, as the `level` lines place them.
-function levelsOf(all) {
-  const files = [...all].sort((a, b) => (path.basename(b.file) === 'levels.def') - (path.basename(a.file) === 'levels.def'));
-  const levels = [];
-  for (const index of files) index.lines.forEach((line, n) => {
-    const m = /^level\s+(\w+)(?:\s+(tighter|looser)\s+than\s+(\w+))?\s*(?:\/\/\s*(.*))?$/.exec(line);
-    if (!m || m[1] === 'is' || levels.some(l => l.name === m[1])) return;
-    const level = { name: m[1], file: index.file, line: n, holds: m[4] || '' };
-    const other = levels.findIndex(l => l.name === m[3]);
-    if (other < 0) levels.push(level); else levels.splice(m[2] === 'tighter' ? other + 1 : other, 0, level);
-  });
-  return levels;
-}
-function levelHelp(name, all) {
-  const levels = levelsOf(all);
-  const i = levels.findIndex(l => l.name === name);
-  if (i < 0) return null;
-  const level = levels[i];
-  const beside = [levels[i - 1] && `tighter than \`${levels[i - 1].name}\``, levels[i + 1] && `looser than \`${levels[i + 1].name}\``].filter(Boolean);
-  return { markdown: `**${name}**: level ${i + 1} of ${levels.length}, loosest first; ${beside.join(', ')}.` +
-    (level.holds ? `\n\nHolds: ${level.holds}` : '') + `\n\n${path.basename(level.file)}:${level.line + 1}`, target: { file: level.file, line: level.line } };
+// What a level means, with some of the phrases the libraries put on it.
+function levelHelp(said, all) {
+  const examples = [];
+  for (const index of all) for (const line of index.lines) {
+    const header = headerOf(line);
+    if (header && new RegExp('[\\[,]\\s*level\\s+' + said.replace('.', '\\.') + '\\s*[,\\]]').test(header.flags)) examples.push('`' + header.phrase + '`');
+  }
+  return { markdown: `**level ${said}**: a line is split by the lowest level first. Words with no level are split last.` +
+    (examples.length ? `\n\nOn this level: ${[...new Set(examples)].slice(0, 6).join(', ')}` : '') };
 }
 
 // The first comment of a library file, before its first definition.
@@ -188,8 +176,8 @@ function useLine(index, n, hit, all) {
 // The flags in brackets on a definition line.
 function bracket(header, hit, line, column, all) {
   const { word, start } = hit;
-  if (word === 'at' && /[\[,]\s*$/.test(line.slice(0, start))) return { markdown: '**at**: the level this word is on. Levels are read loosest first, so a line is split by a looser word first.' };
-  if (/\bat\s+$/.test(line.slice(0, start))) return levelHelp(word, all);
+  const level = /\blevel\s+(\d+(?:\.\d+)?)/.exec(line);
+  if (level && start >= level.index && start < level.index + level[0].length) return { ...levelHelp(level[1], all), start: word === 'level' ? start : level.index + level[0].length - level[1].length, end: word === 'level' ? hit.end : level.index + level[0].length };
   if (word === 'literal') return { markdown: '**literal**: the words after it are part of the phrase, though they are in capitals.' };
   const made = header.items.map(item => '`' + header.names.reduce((t, name, i) => t.replace(new RegExp('\\b' + name + '\\b', 'g'), () => item[i] || name), header.phrase) + '`');
   if (word === 'for' || word === 'in' && header.names.length) return { markdown: `**for ${header.names.join(' ')} in [...]**: makes one word for each item: ${made.join(', ')}.` };
@@ -267,7 +255,6 @@ const LINES = [
   [/^(use)\s+(\S+)\s*$/d, 'SD'],
   [/^\s+(on)\s+(\w+)\s+(in)\s+(c)\s*$/d, 'SDSD'],
   [/^\s+(words)\s+(.+?)\s*$/d, 'SD'],
-  [/^(level)\s+(?!is\b)(\w+)(?:\s+(tighter|looser)\s+(than)\s+(\w+))?\s*(?:\/\/.*)?$/d, 'SDSSD'],
   [/^\s*(shared)\s+(?!is\b)(\w+)\s+(is)\s+(.+?)\s*$/d, 'SDSV'],
   [/^(language|flag|modifier|statement)\s+(.+?)\s*$/d, 'SD'],
 ];
@@ -311,10 +298,10 @@ function shapeAt(index, n, column) {
   }
   const header = headerOf(line);
   if (!header) return null;
-  // each flag in the brackets is a pattern: `at ...`, `literal ...`, `for ... in [...]`
+  // each flag in the brackets is a pattern: `level ...`, `literal ...`, `for ... in [...]`
   const open = line.indexOf('[');
   if (open >= 0 && column > open && column < header.from) {
-    for (const m of line.slice(0, header.from).matchAll(/\b(?:(for)\s+([\w ]+?)\s+(in)\s+(\[[^\]]*\])|(at|literal)\s+([^,\]]+))/dg)) {
+    for (const m of line.slice(0, header.from).matchAll(/\b(?:(for)\s+([\w ]+?)\s+(in)\s+(\[[^\]]*\])|(level|literal)\s+([^,\]]+))/dg)) {
       const i = m.indices;
       const parts = m[1] ? { solid: [i[1], i[3]], dotted: [i[2], i[4]] } : { solid: [i[5]], dotted: [i[6]] };
       if (column >= m.index && column < m.index + m[0].length) return shape(parts);
@@ -375,12 +362,6 @@ function wordsAt(index, n, column, all, headers) {
     }
     return null;
   }
-  const level = /^level\s+(\w+)(?:\s+(tighter|looser)\s+than\s+(\w+))?/.exec(line);
-  if (level && level[1] !== 'is') {
-    if (start === 0) return answer({ markdown: '**level**: names a level. `level A` is tighter than every level so far; `level A tighter than B` or `looser than B` puts it beside B. A word is put on it with `[at A]`.' });
-    if (word === 'tighter' || word === 'looser' || word === 'than') return answer({ markdown: `**${word}**: where the level goes: a tighter level is read after a looser one, so its words hold together first.` });
-    return answer(levelHelp(word, all));
-  }
   const declared = /^language\s+kernel\s+(\w+)$/.exec(line);
   if (declared) {
     if (start === 0) return answer({ markdown: `**language**: ${lib.KEY_HELP.language.replace(/^\*\*language\*\*: /, '').split('. ')[0]}.` });
@@ -409,4 +390,4 @@ function wordsAt(index, n, column, all, headers) {
   return null;
 }
 
-module.exports = { explainAt, shapeAt, headersFor, levelsOf, cAt };
+module.exports = { explainAt, shapeAt, headersFor, cAt };

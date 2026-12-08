@@ -98,7 +98,7 @@ test('an HTML field: its uses and where it gets its value', () => {
 });
 
 test('the words of the C compiler have help where they start a definition', () => {
-  for (const [line, column, word] of [['machine A0 + A1', 2, 'machine'], ['beside machine A0 - A1', 2, 'beside'], ['beside machine A0 - A1', 10, 'machine'],
+  for (const [line, column, word] of [['machine A0 + A1', 2, 'machine'], ['naming machine A0 - A1', 2, 'naming'], ['naming machine A0 - A1', 10, 'machine'],
     ['naming machine give A0', 3, 'naming'], ['cshared', 3, 'cshared'], ['    given int, int, gives bool', 6, 'given'],
     ['    given int, int, gives bool', 22, 'gives'], ['kernel each for each A0 in A1 : A2', 2, 'kernel']])
     assert.equal((lib.compilerWordAt(line, column) || {}).word, word, line);
@@ -151,8 +151,8 @@ test('the words a library declares are found from where they are written', { ski
   const files = fs.readdirSync(dir).filter(n => n.endsWith('.def')).map(n => [path.join(dir, n), fs.readFileSync(path.join(dir, n), 'utf8')]);
   const indexes = indexFiles(files);
   const at = (text, needle) => lib.entryWordAt(text, text.indexOf(needle) + 1, indexes);
-  assert.equal(at('beside machine A0 - A1', 'beside').entry.name, 'beside');
-  assert.equal(at('beside machine A0 - A1', 'machine').entry.name, 'machine');
+  assert.equal(at('naming machine A0 - A1', 'naming').entry.name, 'naming');
+  assert.equal(at('naming machine A0 - A1', 'machine').entry.name, 'machine');
   assert.equal(at('naming machine give A0', 'naming').entry.kind, 'modifier');
   assert.equal(at('kernel set A0 is A1', 'set').entry.name, 'kernel set');
   assert.equal(at('cshared', 'cshared').entry.kind, 'statement');

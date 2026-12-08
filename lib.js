@@ -781,7 +781,7 @@ function readingAt(reading, n, lineText, column) {
   if (from < 0 || column < from || column >= from + line.text.length || !line.words.length) return null;
   const word = line.words.find(w => w.own.some(([a, b]) => a + from <= column && column < b + from));
   const shift = list => list.map(([a, b]) => [a + from, b + from]);
-  const order = line.words.map((w, i) => `${i + 1}. ${w === word ? '**' : ''}\`${w.phrase}\`${w === word ? '**' : ''}${w.level ? ' (' + w.level + ')' : ''}`);
+  const order = line.words.map((w, i) => `${i + 1}. ${w === word ? '**' : ''}\`${w.phrase}\`${w === word ? '**' : ''}${w.level ? ' (level ' + w.level + ')' : ''}`);
   return {
     markdown: `Read as:\n\n\`\`\`def-lang\n${line.grouped}\n\`\`\`\n` + (line.words.length > 1 ? `Split in this order:\n\n${order.join('\n')}` : order[0].slice(3)),
     solid: word ? shift(word.own) : [], dotted: word ? shift(word.parts) : [],
@@ -1816,7 +1816,6 @@ function render(parts, formatted) {
 const COMPILER_HELP = {
   def: 'A word written in def-lang: the lines under it are its body, and the last line that has a value gives the word its value.',
   machine: 'A word with a body in C. Under it, one `given KINDS, gives KIND` line for each kind of value it takes, and under that its C. The first version that fits runs.',
-  beside: 'In front of a `machine` or `def`: the word sits on the same level as the one before it, so words of one level group from the left (`a - b - c`).',
   naming: 'In front of a `machine`: A0 is the name of a variable. The word gets the name as a text, and the name gets what the word gives (`give weight`).',
   cshared: 'C that the words of this library share: helpers, includes, types.',
   kernel: 'What the compiler does itself, because only part of a line may run or a name is set: `kernel set`, `choose`, `each`, `repeat` or `while`, then the phrase that asks for it.',

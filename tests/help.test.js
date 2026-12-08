@@ -3,10 +3,10 @@ const assert = require('node:assert');
 const lib = require('../lib');
 const help = require('../help');
 
-const text = `level low
-level high
+const text = `// a library
+
 // the questions
-machine[at high, for SIGN in [>=, >]] A SIGN B
+machine[level 2, for SIGN in [>=, >]] A SIGN B
     given int, int gives bool
         return A SIGN B && dl_ok("x");
 cshared
@@ -26,8 +26,8 @@ test('the lines under cshared are C', () => {
   assert.deepStrictEqual(at(9, 'return'), { c: true });
 });
 test('the parts of a definition line', () => {
-  assert.match(at(3, 'at ').markdown, /level this word is on/);
-  assert.match(at(3, 'high').markdown, /level 2 of 2.*tighter than `low`/);
+  assert.match(at(3, 'level').markdown, /lowest level first/);
+  assert.match(at(3, '2,').markdown, /level 2[\s\S]*On this level: `A SIGN B`/);
   assert.match(at(3, 'for').markdown, /`A >= B`, `A > B`/);
   assert.match(at(3, 'A SIGN').markdown, /argument/);
   assert.match(at(3, 'SIGN B').markdown, /`>=`, `>`/);
@@ -60,24 +60,23 @@ test('every line that is a pattern underlines its words solid and what fills the
   };
   assert.deepStrictEqual(shows('use a_var as a_shared from a'), [['use', 'as', 'from'], ['a_var', 'a_shared', 'a']]);
   assert.deepStrictEqual(shows('use kernel as self'), [['use', 'kernel', 'as'], ['self']]);
-  assert.deepStrictEqual(shows('level powers tighter than products'), [['level', 'tighter', 'than'], ['powers', 'products']]);
   assert.deepStrictEqual(shows('shared total is 0'), [['shared', 'is'], ['total', '0']]);
   assert.deepStrictEqual(shows('flag for\n    words for A0 in A1'), [['words'], ['for A0 in A1']]);
   for (const part of ['for', 'A0', 'in', 'A1']) {
     assert.deepStrictEqual(shows('flag for\n    words for A0 in A1', '    words for A0 in A1'.indexOf(part)), [['for', 'in'], ['A0', 'A1']]);
   }
   assert.deepStrictEqual(shows('machine f A\n    given int, text gives int or float'), [['given', 'gives', 'or'], ['int', 'text', 'int', 'float']]);
-  const header = 'machine[at sums, for SIGN in [+, -]] A SIGN B';
+  const header = 'machine[level 3, for SIGN in [+, -]] A SIGN B';
   assert.deepStrictEqual(shows(header, header.indexOf('for')), [['for', 'in'], ['SIGN', '[+, -]']]);
-  assert.deepStrictEqual(shows(header, header.indexOf('sums')), [['at'], ['sums']]);
+  assert.deepStrictEqual(shows(header, header.indexOf('level')), [['level'], ['3']]);
   assert.deepStrictEqual(shows(header, header.indexOf('A SIGN')), [[], ['A', 'SIGN', 'B']]);
   assert.deepStrictEqual(shows('def UNIT of (X as written)', 20), [['as', 'written'], ['X']]);
 });
 
 test('how the compiler reads a line is shown as it says', () => {
-  const reading = lib.parseReading('1\t0-3\t4-9\tactions\tsay VALUE\n1\t6-7\t4-5,8-9\tsums\tA + B\n1\t=\tsay 2 + 3\tsay (2 + 3)\n');
+  const reading = lib.parseReading('1\t0-3\t4-9\t1\tsay VALUE\n1\t6-7\t4-5,8-9\t3\tA + B\n1\t=\tsay 2 + 3\tsay (2 + 3)\n');
   const found = lib.readingAt(reading, 0, '    say 2 + 3', 10);
   assert.deepStrictEqual([found.solid, found.dotted], [[[10, 11]], [[8, 9], [12, 13]]]);
-  assert.match(found.markdown, /say \(2 \+ 3\)[\s\S]*1\. `say VALUE` \(actions\)\n2\. \*\*`A \+ B`\*\* \(sums\)/);
+  assert.match(found.markdown, /say \(2 \+ 3\)[\s\S]*1\. `say VALUE` \(level 1\)\n2\. \*\*`A \+ B`\*\* \(level 3\)/);
   assert.strictEqual(lib.readingAt(reading, 0, 'changed since', 3), null);
 });
