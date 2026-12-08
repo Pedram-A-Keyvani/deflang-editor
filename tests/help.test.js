@@ -77,6 +77,20 @@ test('how the compiler reads a line is shown as it says', () => {
   const reading = lib.parseReading('1\t0-3\t4-9\t1\tsay VALUE\n1\t6-7\t4-5,8-9\t3\tA + B\n1\t=\tsay 2 + 3\tsay (2 + 3)\n');
   const found = lib.readingAt(reading, 0, '    say 2 + 3', 10);
   assert.deepStrictEqual([found.solid, found.dotted], [[[10, 11]], [[8, 9], [12, 13]]]);
-  assert.match(found.markdown, /say \(2 \+ 3\)[\s\S]*1\. `say VALUE` \(level 1\)\n2\. \*\*`A \+ B`\*\* \(level 3\)/);
+  assert.deepStrictEqual([found.grouped, found.phrase], ['say (2 + 3)', 'A + B']);
   assert.strictEqual(lib.readingAt(reading, 0, 'changed since', 3), null);
+});
+
+test('a definition where it is used shows the phrase found, not its header', () => {
+  const i = lib.indexText('/nowhere/d.def', 'machine[level 3, for SIGN CHECK in [+ add, - sub]] A SIGN B\n    given int, int gives int');
+  assert.deepStrictEqual(help.cardOf(i, 0, 'A0 - A1'), { title: 'A - B', level: '3' });
+  assert.deepStrictEqual(help.cardOf(i, 0, 'A0 + A1'), { title: 'A + B', level: '3' });
+});
+
+test('each form of the kernel is its own definition', () => {
+  const i = lib.indexText('/nowhere/f.def', '// loops\nkernel each[level 0] for each ITEM in ITEMS : BODY\n\n// names\nkernel set[level 0] NAME is VALUE');
+  const [hit] = lib.findDefinitions('a is b', 2, [i]);
+  assert.strictEqual(hit.line, 4);
+  assert.strictEqual(help.cardOf(i, hit.line, hit.pattern).title, 'NAME is VALUE');
+  assert.strictEqual(lib.descriptionOf(i, hit.line), 'names');
 });

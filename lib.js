@@ -260,6 +260,9 @@ function indexText(file, text, languages = languageNames([text])) {
       const { language, flags, pattern: rest } = parsed;
       // a body in another language (Python, HTML, ...): no def-lang phrases or variables in it
       inPython = language !== 'def';
+      // a form of the kernel has no body, so it never shares one with the line above or below
+      const form = /^(?:\w+\s+)*?kernel\s+(?:set|choose|each|repeat|while)\b/.test(line);
+      if (form) group = null;
       if (group === null) { group = number; sequence.push(['def', group]); }
       if (language === 'html') inHtml = group;
       const family = parsed.family;
@@ -271,6 +274,7 @@ function indexText(file, text, languages = languageNames([text])) {
         const pattern = compile(flags.has('regex') ? rawRegex(t.trim(), argumentName) : readableToRegex(t.trim(), argumentName));
         if (pattern) defs.push({ file, line: number, text: line.trim(), pattern: t.trim(), argumentName, group, flags, language, ...pattern });
       }
+      if (form) group = null;
       return;
     }
     if (!/^(use|comment|indent|shared|error)\b/.test(line) && (m = /^(.+?)\s+means\s+(.+?)\s*$/.exec(line))) {
@@ -773,17 +777,16 @@ function parseReading(output) {
   return lines;
 }
 
-// What the compiler says of the place under the cursor: { markdown, solid, dotted }, with the
-// spans of the word whose own words are there (none elsewhere on the line); or null.
+// What the compiler says of the place under the cursor: { grouped, phrase, solid, dotted }, the
+// phrase and spans of the word whose own words are there (none elsewhere on the line); or null.
 function readingAt(reading, n, lineText, column) {
   const line = reading && reading.get(n);
   const from = line && line.text ? lineText.indexOf(line.text) : -1;
   if (from < 0 || column < from || column >= from + line.text.length || !line.words.length) return null;
   const word = line.words.find(w => w.own.some(([a, b]) => a + from <= column && column < b + from));
   const shift = list => list.map(([a, b]) => [a + from, b + from]);
-  const order = line.words.map((w, i) => `${i + 1}. ${w === word ? '**' : ''}\`${w.phrase}\`${w === word ? '**' : ''}${w.level ? ' (level ' + w.level + ')' : ''}`);
   return {
-    markdown: `Read as:\n\n\`\`\`def-lang\n${line.grouped}\n\`\`\`\n` + (line.words.length > 1 ? `Split in this order:\n\n${order.join('\n')}` : order[0].slice(3)),
+    grouped: line.words.length > 1 ? line.grouped : '', phrase: word ? word.phrase : '',
     solid: word ? shift(word.own) : [], dotted: word ? shift(word.parts) : [],
   };
 }

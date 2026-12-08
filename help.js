@@ -65,6 +65,19 @@ function headerOf(line) {
 const valuesOf = (header, name) => header.items.map(item => item[header.names.indexOf(name)]).filter(Boolean);
 const family = (header, name) => `**${name}** stands for ${valuesOf(header, name).map(v => '`' + v + '`').join(', ')}, one word for each, in the phrase and the body.`;
 
+// How a definition is shown where it is used: the phrase as it is written there, and its level.
+// `pattern` says which one of a `for` family was found. null: not a definition of the C compiler.
+function cardOf(index, line, pattern) {
+  const header = headerOf(index.lines[line] || '');
+  if (!header) return null;
+  let first = line; // the flags are on the first phrase of a body
+  while (first > 0 && headerOf(index.lines[first - 1])) first--;
+  const level = /[\[,]\s*level\s+([\d.]+)/.exec(headerOf(index.lines[first]).flags);
+  const own = text => text.split(/\s+/).filter(word => !/^(A\d*|[A-Z][A-Z0-9_]*)$/.test(word)).join(' ');
+  const made = header.items.map(item => header.names.reduce((text, name, i) => text.replace(new RegExp('\\b' + name + '\\b', 'g'), () => item[i] || name), header.phrase));
+  return { title: made.find(text => pattern !== undefined && own(text) === own(pattern)) || made[0] || header.phrase, level: level ? level[1] : '' };
+}
+
 // The declaration of a C name in `lines`: { line, text, comment }.
 function cDeclaration(lines, name, from = 0, to = lines.length) {
   const n = '\\b' + name + '\\b';
@@ -390,4 +403,4 @@ function wordsAt(index, n, column, all, headers) {
   return null;
 }
 
-module.exports = { explainAt, shapeAt, headersFor, cAt };
+module.exports = { explainAt, shapeAt, cardOf, headersFor, cAt };

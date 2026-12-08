@@ -384,15 +384,27 @@ async function tomlSettingsSchema(file) {
 
 // A definition in a hover: its description, its examples (input → result), only its
 // def line(s) (the body is a Ctrl+click away), and a link to it.
+// A definition where it is used: its phrase, what it does, how the line groups, and where it is.
+function describeUse(text, index, line, card, grouped) {
+  text.appendCodeblock(card.title, 'def-lang');
+  describeComment(text, index, line);
+  if (grouped) text.appendCodeblock(grouped, 'def-lang');
+  text.appendMarkdown((card.level ? `level ${card.level} · ` : '') + where(index.file, line));
+}
+
 function describe(text, index, line) {
+  describeComment(text, index, line);
+  text.appendCodeblock(lib.headerOf(index, line), 'def-lang');
+  text.appendMarkdown(where(index.file, line));
+}
+
+function describeComment(text, index, line) {
   const description = lib.splitDescription(lib.descriptionOf(index, line));
   // each comment line is its own line in the hover
   if (description.text) text.appendMarkdown(description.text.split('\n').join('  \n') + '\n\n');
   for (const example of description.examples) {
     text.appendCodeblock(example.result ? `${example.input}\n→ ${example.result}` : example.input, 'def-lang');
   }
-  text.appendCodeblock(lib.headerOf(index, line), 'def-lang');
-  text.appendMarkdown(where(index.file, line));
 }
 
 function where(file, line) {
@@ -504,14 +516,6 @@ function activate(context) {
     }),
   }));
 
-  // under what a word means: how the compiler reads the whole line
-  context.subscriptions.push(vscode.languages.registerHoverProvider(selector, {
-    provideHover: logged('reading', async (document, position) => {
-      const read = await readingAt(document, position);
-      return read ? new vscode.Hover(new vscode.MarkdownString(read.markdown)) : undefined;
-    }),
-  }));
-
   context.subscriptions.push(vscode.languages.registerHoverProvider(withTemplates, {
     provideHover: logged('hover', async (document, position) => {
       clearUnderline();
@@ -599,9 +603,19 @@ function activate(context) {
           }
         });
       } else if (found.hits) {
-        found.hits.forEach((hit, i) => {
+        const read = await readingAt(document, position);
+        const cards = found.hits.map(hit => {
+          const index = found.all.find(x => x.file === hit.file);
+          // on a definition itself the whole header is what matters
+          const here = hit.file === document.uri.fsPath && hit.line === position.line;
+          return { hit, index, card: here ? null : help.cardOf(index, hit.def ? hit.def.line : hit.line, hit.pattern) }; // its own phrase of a shared body
+        });
+        // the one the compiler takes, when it says
+        const taken = read ? cards.filter(c => c.card && c.card.title === read.phrase) : [];
+        (taken.length ? taken.slice(0, 1) : cards).forEach(({ hit, index, card }, i) => {
           if (i) text.appendMarkdown('\n\n---\n\n');
-          describe(text, found.all.find(x => x.file === hit.file), hit.line);
+          if (card) describeUse(text, index, hit.line, card, read && read.grouped);
+          else describe(text, index, hit.line);
         });
       } else {
         const index = found.all.find(x => x.file === found.found.file);
