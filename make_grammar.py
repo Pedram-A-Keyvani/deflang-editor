@@ -184,11 +184,12 @@ grammar = {
         },
         # kernel set A0 is A1: what the compiler does itself, with the phrase that asks for it
         "kernel-line": {
-            "match": r"^(kernel)\s+(set|choose|each|repeat|while)\s+(.*)$",
+            "match": r"^(kernel)\s+(set|choose|each|repeat|while)(\[[^\]]*\])?\s+(.*)$",
             "captures": {
                 "1": {"name": "storage.type.def.def"},
                 "2": {"name": "keyword.control.def"},
-                "3": {"patterns": [{"include": "#pattern"}]},
+                "3": {"name": "storage.modifier.def"},
+                "4": {"patterns": [{"include": "#pattern"}]},
             },
         },
         "kinds": {

@@ -45,7 +45,7 @@ function addFlag(flags, text) {
 function parseDefinitionLine(text, languages) {
   // `kernel each for each A0 in A1 : A2` gives the phrase `for each A0 in A1 : A2` to what the compiler does itself
   const modifiers = languages.modifiers ? new RegExp('^(?:(?:' + [...languages.modifiers].map(escapeRegex).join('|') + ')\\s+)*') : MODIFIERS;
-  const line = text.slice(modifiers.exec(text)[0].length).replace(/^kernel\s+(?:set|choose|each|repeat|while)\s+/, 'def ');
+  const line = text.slice(modifiers.exec(text)[0].length).replace(/^kernel\s+(?:set|choose|each|repeat|while)(?=[\s\[])/, 'def');
   const known = new Set(['def', 'machine', ...languages]);
   const names = [...known].sort((a, b) => b.length - a.length);
   const start = new RegExp('^(' + names.map(escapeRegex).join('|') + ')(?=[\\s\\[])').exec(line);

@@ -2080,7 +2080,7 @@
       ]
     },
     "kernel-line": {
-      "match": "^(kernel)\\s+(set|choose|each|repeat|while)\\s+(.*)$",
+      "match": "^(kernel)\\s+(set|choose|each|repeat|while)(\\[[^\\]]*\\])?\\s+(.*)$",
       "captures": {
         "1": {
           "name": "storage.type.def.def"
@@ -2089,6 +2089,9 @@
           "name": "keyword.control.def"
         },
         "3": {
+          "name": "storage.modifier.def"
+        },
+        "4": {
           "patterns": [
             {
               "include": "#pattern"
