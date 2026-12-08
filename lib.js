@@ -246,7 +246,7 @@ function indexText(file, text, languages = languageNames([text])) {
     const parsed = parseDefinitionLine(line, languages);
     if (!parsed) group = null;
     // `use FILE`, or `use NAMES from FILE`: either way FILE runs
-    if ((m = /^use\s+(.+?)\s*$/.exec(line))) { const from = /\s+from\s+(\S+)$/.exec(m[1]); sequence.push(['import', from ? from[1] : m[1]]); return; }
+    if ((m = /^use\s+(.+?)\s*$/.exec(line))) { const from = /\s+from\s+(\S+)$/.exec(m[1]); sequence.push(['import', from ? from[1] : m[1].replace(/^kernel\s+as\s+\w+$/, 'kernel')]); return; }
     // `language NAME`: its body is the Python that runs that language
     if ((m = LANGUAGE_LINE.exec(line))) { languageLines.push({ name: m[1], line: number }); entries.push({ kind: 'language', name: m[1], file, line: number }); inPython = true; return; }
     // `modifier shared`, `statement comment`, ...: the entries a line can point at
@@ -963,7 +963,7 @@ function resolveProgramFile(name, fromFile) {
 function findLinks(line, fromFile) {
   const links = [];
   let m;
-  if ((m = /^(use\s+(?:.+?\s+from\s+)?)(\S+)\s*$/.exec(line))) {
+  if ((m = /^(use\s+(?:.+?\s+from\s+)?)(\S+)(?:\s+as\s+\w+)?\s*$/.exec(line))) {
     const target = resolveImport(m[2], fromFile);
     if (target) links.push([m[1].length, m[1].length + m[2].length, target]);
   }

@@ -187,3 +187,9 @@ test('a literal word in capitals is part of the phrase', () => {
   assert.equal(lib.findDefinitions('say x as HTML', 'say x as HTML'.indexOf('HTML'), indexes).length, 1);
   assert.equal(lib.findDefinitions('say x as banana', 6, indexes).length, 0);
 });
+
+test('`use kernel as NAME` leads to the kernel library', () => {
+    const file = path.join(__dirname, 'x.def');
+    const index = lib.indexText(file, 'use kernel as self\n', lib.languageNames([]));
+    assert.deepEqual(index.sequence[0], ['import', 'kernel']);
+});
