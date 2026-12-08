@@ -742,6 +742,42 @@ function referencesForHtml(reference, currentFile, indexes) {
 
 // `use def/web`: next to the file, then each folder above it (like the engine:
 // the file's folder, the program's folder, the project folder).
+// What `deflang words FILE --tabs` says FILE can see: file -> the lines (from 0) of its words.
+function parseWords(output) {
+  const seen = new Map();
+  for (const row of output.split('\n')) {
+    const [, file, line] = row.split('\t');
+    if (!line) continue;
+    if (!seen.has(file)) seen.set(file, new Set());
+    seen.get(file).add(Number(line) - 1);
+  }
+  return seen;
+}
+
+// The indexes with only the definitions the compiler says the file sees. Files that were
+// visible keep their variables and entries; files only the compiler names are added.
+function keepSeen(all, visible, seen) {
+  const real = file => { try { return fs.realpathSync(file); } catch { return file; } };
+  const out = [];
+  for (const index of all) {
+    const lines = seen.get(real(index.file));
+    if (!lines && !visible.includes(index)) continue;
+    out.push({ ...index, defs: index.defs.filter(def => lines && lines.has(def.line)) });
+  }
+  return out;
+}
+
+// The C compiler for a file: the one the setting names, else deflang-c/deflang beside the
+// file's folder or a folder above it.
+function compilerFor(file, setting) {
+  if (setting) return fs.existsSync(setting) ? setting : null;
+  for (let d = path.dirname(file); ; d = path.dirname(d)) {
+    const candidate = path.join(d, 'deflang-c', 'deflang');
+    if (fs.existsSync(candidate)) return candidate;
+    if (path.dirname(d) === d) return null;
+  }
+}
+
 // The folders of the C compiler's library (deflang-lib, with languages.def in it) for a file:
 // $DEFLANG_LIB, else a deflang-lib folder beside the file's folder or any folder above it.
 function compilerLibraryFolders(file) {
@@ -1852,7 +1888,7 @@ function entryDescription(index, line) {
 
 module.exports = {
   entryWordAt, entryDescription,
-  compilerLibraryFolders,
+  compilerLibraryFolders, parseWords, keepSeen, compilerFor,
   COMPILER_HELP, compilerWordAt,
   FLAG_HELP, flagAt, KEY_HELP, keyAt, KERNEL_HELP, selfKeyAt, selfFieldAt, pythonSelfAt, PYTHON_OBJECTS, objectFieldAt, flagWarnings, wrapsOnLine,
   indexText, findDefinitions, findEntry, findVariable, findLinks, sourceOf, headerOf, descriptionOf, splitDescription, readableToRegex,

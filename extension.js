@@ -8,6 +8,30 @@ const lib = require('./lib');
 let cache = null; // file path -> index of every .def file in the workspace
 let texts = null; // file path -> text, to learn the languages (`language NAME`) first
 let log = null;   // the "def-lang" panel in View > Output
+const listings = new Map(); // file -> what the compiler said it sees
+
+// Asks the compiler which words a saved file sees. Asking loads the file, which runs the C of
+// its libraries' hooks, so only in a trusted workspace. null: fall back to following `use`.
+function seenWords(document) {
+  const file = document.uri.fsPath;
+  if (!vscode.workspace.isTrusted || document.languageId !== 'def-lang' || document.isDirty) return Promise.resolve(null);
+  if (!listings.has(file)) {
+    const compiler = lib.compilerFor(file, vscode.workspace.getConfiguration('def-lang').get('compiler'));
+    listings.set(file, !compiler ? Promise.resolve(null) : new Promise(done => {
+      require('child_process').execFile(compiler, ['words', file, '--tabs'], { timeout: 20000, maxBuffer: 4e6 }, (error, output, errors) => {
+        if (error) log.appendLine(`words of ${file}: ${errors || error}`);
+        done(error ? null : lib.parseWords(output));
+      });
+    }));
+  }
+  return listings.get(file);
+}
+
+async function visibleTo(document, all) {
+  const visible = lib.visibleIndexes(document.uri.fsPath, all);
+  const seen = await seenWords(document);
+  return seen ? lib.keepSeen(all, visible, seen) : visible;
+}
 
 // Hover marks its text with a faint background that is hard to see in dark themes,
 // so the hovered use of a def is underlined, spaces included: its fixed words in
@@ -117,8 +141,8 @@ async function lookup(document, position) {
   }
 
   const range = (start, end) => new vscode.Range(position.line, shift + start, position.line, shift + end);
-  // only the defs of the files this file's program uses, like the engine
-  const visible = lib.visibleIndexes(document.uri.fsPath, all);
+  // only the defs this file sees, as the compiler says
+  const visible = await visibleTo(document, all);
   // a word a library declares with `modifier`, `language`, `statement` or `flag`: its declaration
   const entryWord = document.languageId === 'def-lang' && lib.entryWordAt(text, position.character - shift, visible);
   if (entryWord) return { all, hits: [{ ...entryWord.entry }], range: range(entryWord.start, entryWord.end), solid: [range(entryWord.start, entryWord.end)], dotted: [] };
@@ -415,7 +439,7 @@ function activate(context) {
   const withTemplates = [selector, { language: 'html' }];
   const watcher = vscode.workspace.createFileSystemWatcher('**/*.def');
   const recolour = new vscode.EventEmitter();
-  const forget = () => { cache = null; recolour.fire(); };
+  const forget = () => { cache = null; listings.clear(); recolour.fire(); };
   context.subscriptions.push(recolour);
   watcher.onDidChange(forget);
   watcher.onDidCreate(forget);
@@ -550,8 +574,8 @@ function activate(context) {
       const all = await indexes(document);
       const current = all.find(i => i.file === document.uri.fsPath);
       const tokens = new vscode.SemanticTokensBuilder(legend);
-      // only the defs and variables of the files this file's program uses, like the engine
-      const visible = lib.visibleIndexes(document.uri.fsPath, all);
+      // only the defs this file sees, and the variables of the files it uses
+      const visible = await visibleTo(document, all);
       const names = lib.variableNames(visible);
       for (let n = 0; n < document.lineCount; n++) {
         const line = document.lineAt(n).text;

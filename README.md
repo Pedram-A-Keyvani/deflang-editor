@@ -86,6 +86,10 @@ unless a `def-lang` alias is there already). Open a new terminal to use it.
 - **Colours** for comments, `def` lines and their flags, arguments, text, numbers,
   variables and the phrases of your defs. Bodies in another language (Python, HTML,
   CSS, JavaScript, …), including `hook` bodies, are coloured in that language.
+- **Only what the file sees** (the C compiler): for a saved file in a trusted
+  workspace, the extension asks `deflang words` which words the file's lines are
+  read with, and offers those definitions only. Asking loads the file, which runs
+  the C of its libraries' hooks, so an untrusted workspace is only read.
 - **Hover and Ctrl+click** (or F12) on a phrase go to its definition and show its
   description: the comment lines right above it. That covers `def` lines and the
   language-prefixed ones (`python[written] A0 is A1`), so `is` and `say` work too.
@@ -139,6 +143,7 @@ unless a `def-lang` alias is there already). Open a new terminal to use it.
 | `def-lang.folder` | the folder that holds the interpreter's `deflang` folder, like `~/code`; filled in by the extension when it finds or installs it |
 | `def-lang.python` | the Python (3.11 or newer) that runs def-lang: `python3` (left at that, the one your `def-lang` alias names; `python` on Windows) |
 | `def-lang.checkForUpdates` | look for a newer def-lang on GitHub once a day (on by default) |
+| `def-lang.compiler` | the C compiler, asked which words a file sees; empty: `deflang-c/deflang` beside the file or above it |
 | `def-lang.formatBodies` | Format Document formats bodies in other languages too (on by default) |
 | `def-lang.underline.wordColor` | colour of the underline under a def's fixed words, `#rrggbb`: in `settings.json`, click its colour box to pick one (a theme colour id like `charts.blue` works too) |
 | `def-lang.underline.argumentColor` | colour of the underline under the parts that fill a def's arguments |

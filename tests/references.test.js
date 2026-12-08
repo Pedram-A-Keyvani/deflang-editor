@@ -193,3 +193,14 @@ test('`use kernel as NAME` leads to the kernel library', () => {
     const index = lib.indexText(file, 'use kernel as self\n', lib.languageNames([]));
     assert.deepEqual(index.sequence[0], ['import', 'kernel']);
 });
+
+test('only the definitions the compiler says a file sees are offered', () => {
+  const near = path.join(__dirname, 'near.def');
+  const far = path.join(__dirname, 'far.def');
+  const all = indexFiles([[near, 'def VALUE doubled\n    VALUE\ndef VALUE tripled\n    VALUE\n'], [far, 'def VALUE doubled\n    VALUE\n']]);
+  const seen = lib.parseWords(`VALUE doubled\t${near}\t1\tvalues\n`);
+  const kept = lib.keepSeen(all, all, seen);
+  const hits = lib.findDefinitions('say 2 doubled', 8, kept);
+  assert.deepEqual(hits.map(h => [h.file, h.line]), [[near, 0]]);
+  assert.equal(lib.findDefinitions('say 2 tripled', 8, kept).length, 0);
+});

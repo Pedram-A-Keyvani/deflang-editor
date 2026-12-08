@@ -2,7 +2,7 @@
   "name": "def-lang",
   "displayName": "def-lang",
   "description": "The def-lang language: edit .def programs and TOML configuration, with IntelliSense for library and settings files",
-  "version": "0.57.12",
+  "version": "0.57.13",
   "publisher": "def-lang",
   "license": "MIT",
   "engines": {
@@ -15,6 +15,12 @@
     "Programming Languages"
   ],
   "main": "./extension.js",
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "The deflang compiler is not run: definitions are found by reading the files."
+    }
+  },
   "activationEvents": [
     "onLanguage:def-lang",
     "onLanguage:html",
@@ -353,6 +359,12 @@
     "configuration": {
       "title": "def-lang",
       "properties": {
+        "def-lang.compiler": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "description": "The deflang compiler, asked which words a file sees. Empty: deflang-c/deflang beside the file's folder or one above it. It is only run in a trusted workspace."
+        },
         "def-lang.underline.wordColor": {
           "type": "string",
           "default": "",
