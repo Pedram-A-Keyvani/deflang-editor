@@ -242,6 +242,8 @@ function indexText(file, text, languages = languageNames([text])) {
     inPython = false;
     inHtml = null;
     entryBody = null;
+    // `cshared`: the lines under it are C that a library's words share
+    if (/^cshared\s*$/.test(line)) { inPython = true; group = null; return; }
     let m;
     const parsed = parseDefinitionLine(line, languages);
     if (!parsed) group = null;
@@ -1786,7 +1788,7 @@ const COMPILER_HELP = {
   naming: 'In front of a `machine`: A0 is the name of a variable. The word gets the name as a text, and the name gets what the word gives (`give weight`).',
   cshared: 'C that the words of this library share: helpers, includes, types.',
   kernel: 'What the compiler does itself, because only part of a line may run or a name is set: `kernel set`, `choose`, `each`, `repeat` or `while`, then the phrase that asks for it.',
-  use: 'Loads a library: its words are read from here on. A word loaded earlier is looser: a line is split by it first.',
+  use: '`use FILE`: the lines of this file are read with the words and entries of FILE, not with what FILE uses in turn.',
   given: 'The kinds of value this version of the word takes, one for each argument, in order. The first version whose kinds fit runs.',
   gives: 'The kind this version of the word gives back; `int or float` means it is one of those.',
   or: 'In `gives`: the word gives one of these kinds.',

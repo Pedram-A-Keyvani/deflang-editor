@@ -97,6 +97,22 @@ def hook_rule(name, scope):
     }
 
 
+# on MOMENT in c: each part colored by itself; the deeper lines are C
+ON_RULE = {
+    "name": "meta.on.def",
+    "begin": r"^(\s+)(on)\s+(define|body|line)\s+(in)\s+(c)\s*$",
+    "beginCaptures": {
+        "2": {"name": "storage.type.def.def"},
+        "3": {"name": "keyword.control.def"},
+        "4": {"name": "storage.type.def.def"},
+        "5": {"name": "storage.modifier.def"},
+    },
+    "end": r"^(?=\1\S|\S)",
+    "patterns": [{"name": "meta.embedded.block.c", "begin": r"^(?=[ \t])", "end": r"^(?=\S)",
+                  "patterns": [{"include": "source.c"}]}],
+}
+
+
 def entry_does_rule(name, scope):
     """does in NAME under an entry: the deeper lines are written in NAME."""
     inner = ([VIEW_TAG] if name == "html" else []) + [{"include": scope}]
@@ -143,11 +159,13 @@ grammar = {
             "beginCaptures": {"1": {"name": "storage.type.def.def"}, "2": {"name": "storage.modifier.def"}},
             "end": r"^(?=\S)",
             "patterns": [
+                {"include": "#on-line"},
                 *[{"include": f"#entry-does-{name}"} for name in LANGUAGES],
                 *[{"include": f"#hook-{name}-line"} for name in LANGUAGES],
                 {"include": "#language-fields"},
             ],
         },
+        "on-line": ON_RULE,
         **{f"entry-does-{name}": entry_does_rule(name, scope)
            for name, (scope, _) in LANGUAGES.items()},
         **{f"{name}-def": body_rule(name, scope) for name, (scope, _) in LANGUAGES.items()},

@@ -127,6 +127,9 @@
       "end": "^(?=\\S)",
       "patterns": [
         {
+          "include": "#on-line"
+        },
+        {
           "include": "#entry-does-python"
         },
         {
@@ -206,6 +209,37 @@
         },
         {
           "include": "#language-fields"
+        }
+      ]
+    },
+    "on-line": {
+      "name": "meta.on.def",
+      "begin": "^(\\s+)(on)\\s+(define|body|line)\\s+(in)\\s+(c)\\s*$",
+      "beginCaptures": {
+        "2": {
+          "name": "storage.type.def.def"
+        },
+        "3": {
+          "name": "keyword.control.def"
+        },
+        "4": {
+          "name": "storage.type.def.def"
+        },
+        "5": {
+          "name": "storage.modifier.def"
+        }
+      },
+      "end": "^(?=\\1\\S|\\S)",
+      "patterns": [
+        {
+          "name": "meta.embedded.block.c",
+          "begin": "^(?=[ \\t])",
+          "end": "^(?=\\S)",
+          "patterns": [
+            {
+              "include": "source.c"
+            }
+          ]
         }
       ]
     },

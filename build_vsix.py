@@ -9,7 +9,7 @@ from pathlib import Path
 HERE = Path(__file__).parent
 FILES = ["package.json", "language-configuration.json", "toml-language-configuration.json",
          "syntaxes/def.tmLanguage.json", "syntaxes/toml.tmLanguage.json", "README.md",
-         "extension.js", "lib.js", "palette.json"]
+         "extension.js", "lib.js", "help.js", "palette.json"]
 
 package = json.loads((HERE / "package.json").read_text())
 manifest = f"""<?xml version="1.0" encoding="utf-8"?>

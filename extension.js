@@ -4,6 +4,7 @@
 'use strict';
 const vscode = require('vscode');
 const lib = require('./lib');
+const help = require('./help');
 
 let cache = null; // file path -> index of every .def file in the workspace
 let texts = null; // file path -> text, to learn the languages (`language NAME`) first
@@ -104,6 +105,23 @@ async function indexes(document) {
 // What is under the mouse: a phrase with its defs, or a variable with its first value.
 // In a .def file that is the whole line; in an HTML template of a package, the
 // def-lang inside {{ ... }}.
+// Underlines the pattern the cursor is in, when its line is one; else what was looked up.
+function underlineAt(document, position, solid, dotted) {
+  const current = cache && cache.get(document.uri.fsPath);
+  const shape = document.languageId === 'def-lang' && current && help.shapeAt(current, position.line, position.character);
+  const spans = list => list.map(([start, end]) => new vscode.Range(position.line, start, position.line, end));
+  showUnderline(document, shape ? spans(shape.solid) : solid, shape ? spans(shape.dotted) : dotted);
+}
+
+// What help.js says about the place under the cursor, with the indexes it read; or null.
+async function explain(document, position) {
+  if (document.languageId !== 'def-lang') return null;
+  const all = await indexes(document);
+  const current = all.find(i => i.file === document.uri.fsPath);
+  const found = current && help.explainAt(current, position.line, position.character, all, help.headersFor(current.file));
+  return found ? { ...found, all } : null;
+}
+
 async function lookup(document, position) {
   const line = document.lineAt(position.line).text;
   let text = line;
@@ -448,6 +466,13 @@ function activate(context) {
 
   context.subscriptions.push(vscode.languages.registerDefinitionProvider(withTemplates, {
     provideDefinition: logged('Ctrl+click', async (document, position) => {
+      const said = await explain(document, position);
+      if (said && said.target) {
+        const there = new vscode.Position(said.target.line, 0);
+        return [{ originSelectionRange: new vscode.Range(position.line, said.start, position.line, said.end),
+          targetUri: vscode.Uri.file(said.target.file), targetRange: new vscode.Range(there, there), targetSelectionRange: new vscode.Range(there, there) }];
+      }
+      if (said && said.c) return undefined;
       const found = await lookup(document, position);
       if (!found) return undefined;
       // the whole phrase ("home page") is underlined, not just the word under the mouse
@@ -473,6 +498,19 @@ function activate(context) {
   context.subscriptions.push(vscode.languages.registerHoverProvider(withTemplates, {
     provideHover: logged('hover', async (document, position) => {
       clearUnderline();
+      const said = await explain(document, position);
+      if (said && said.c) return embeddedHover(document, position);
+      if (said) {
+        const spans = list => list.map(([start, end]) => new vscode.Range(position.line, start, position.line, end));
+        showUnderline(document, spans(said.solid), spans(said.dotted));
+        return new vscode.Hover(new vscode.MarkdownString(said.markdown), new vscode.Range(position.line, said.start, position.line, said.end));
+      }
+      // every hover underlines what it is about
+      const marked = (markdown, start, end) => {
+        const range = new vscode.Range(position.line, start, position.line, end);
+        underlineAt(document, position, [range]);
+        return new vscode.Hover(new vscode.MarkdownString(markdown), range);
+      };
       const all = document.languageId === 'def-lang' ? await indexes(document) : [];
       const current = all.find(i => i.file === document.uri.fsPath);
       const ownLine = !current || (!lib.isComment(current, position.line) &&
@@ -484,27 +522,23 @@ function activate(context) {
         if (entryWord) {
           const owner = all.find(i => i.file === entryWord.entry.file);
           const help = owner ? lib.entryDescription(owner, entryWord.entry.line) : '';
-          return new vscode.Hover(new vscode.MarkdownString(`**${entryWord.entry.name}** (${entryWord.entry.kind}): ${help || 'declared in ' + path.basename(entryWord.entry.file)}`),
-            new vscode.Range(position.line, entryWord.start, position.line, entryWord.end));
+          return marked(`**${entryWord.entry.name}** (${entryWord.entry.kind}): ${help || 'declared in ' + path.basename(entryWord.entry.file)}`, entryWord.start, entryWord.end);
         }
       }
       if (document.languageId === 'def-lang' && (!current || (!lib.isComment(current, position.line) && !current.htmlLines.has(position.line)))) {
         const word = lib.compilerWordAt(document.lineAt(position.line).text, position.character);
-        if (word) return new vscode.Hover(new vscode.MarkdownString(`**${word.word}**: ${lib.COMPILER_HELP[word.word]}`),
-          new vscode.Range(position.line, word.start, position.line, word.end));
+        if (word) return marked(`**${word.word}**: ${lib.COMPILER_HELP[word.word]}`, word.start, word.end);
       }
       // a language key (an entry kind, a field, or a cycle/phase in a hook): its own help
       if (document.languageId === 'def-lang' && ownLine) {
         const key = lib.keyAt(document.lineAt(position.line).text, position.character);
-        if (key) return new vscode.Hover(new vscode.MarkdownString(lib.KEY_HELP[key.key]),
-          new vscode.Range(position.line, key.start, position.line, key.end));
+        if (key) return marked(lib.KEY_HELP[key.key], key.start, key.end);
       }
       // a flag on a def line (as written, regex): what it means and when to use it
       const flag = document.languageId === 'def-lang' && /^def\s/.test(document.lineAt(position.line).text) &&
         lib.flagAt(document.lineAt(position.line).text, position.character,
           lib.languageNames([...texts.values(), document.getText()]));
-      if (flag) return new vscode.Hover(new vscode.MarkdownString(lib.FLAG_HELP[flag.flag]),
-        new vscode.Range(position.line, flag.start, position.line, flag.end));
+      if (flag) return marked(lib.FLAG_HELP[flag.flag], flag.start, flag.end);
       // self, its keys and their fields in a Python body, including a language's does
       if (document.languageId === 'def-lang' && current && current.pythonLines.has(position.line)) {
         const bodyLine = document.lineAt(position.line).text;
@@ -558,7 +592,7 @@ function activate(context) {
         text.appendCodeblock(index.lines[found.found.line].trim(), 'def-lang');
         text.appendMarkdown(where(found.found.file, found.found.line));
       }
-      showUnderline(document, found.solid, found.dotted);
+      underlineAt(document, position, found.solid, found.dotted);
       return new vscode.Hover(text, found.range);
     }),
   }));
@@ -591,7 +625,7 @@ function activate(context) {
         }
         // def lines, `means` lines and `use` lines are coloured by the grammar; Python bodies by Python
         if (current.pythonLines.has(n) || current.definitionLines.has(n) ||
-            /^\s*(def\s|use\s|argument\s|comment\s|indent\s)/.test(line) || /^\S.*\smeans\s/.test(line)) continue;
+            /^\s*(def\s|use\s|argument\s|comment\s|indent\s)/.test(line) || /^\s+on\s+\w+\s+in\s+c\s*$/.test(line) || /^\S.*\smeans\s/.test(line)) continue;
         const phrases = lib.phrasesIn(line, visible);
         const items = [...phrases.map(p => [...p, 0]), ...lib.variablesIn(line, names, phrases).map(v => [...v, 1])];
         for (const [start, end, type] of items.sort((a, b) => a[0] - b[0])) tokens.push(n, start, end - start, type, 0);
