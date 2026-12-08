@@ -756,6 +756,38 @@ function parseWords(output) {
   return seen;
 }
 
+// What `deflang read` says: line (from 0) -> { text, grouped, words: [{ own, parts, level, phrase }] },
+// the words outermost first, their spans as columns of `text`.
+function parseReading(output) {
+  const lines = new Map();
+  const spans = list => list ? list.split(',').map(span => span.split('-').map(Number)) : [];
+  for (const row of output.split('\n')) {
+    const fields = row.split('\t');
+    if (fields.length < 4) continue;
+    const n = Number(fields[0]) - 1;
+    if (!lines.has(n)) lines.set(n, { text: '', grouped: '', words: [] });
+    const line = lines.get(n);
+    if (fields[1] === '=') [, , line.text, line.grouped] = fields;
+    else line.words.push({ own: spans(fields[1]), parts: spans(fields[2]), level: fields[3], phrase: fields[4] });
+  }
+  return lines;
+}
+
+// What the compiler says of the place under the cursor: { markdown, solid, dotted }, with the
+// spans of the word whose own words are there (none elsewhere on the line); or null.
+function readingAt(reading, n, lineText, column) {
+  const line = reading && reading.get(n);
+  const from = line && line.text ? lineText.indexOf(line.text) : -1;
+  if (from < 0 || column < from || column >= from + line.text.length || !line.words.length) return null;
+  const word = line.words.find(w => w.own.some(([a, b]) => a + from <= column && column < b + from));
+  const shift = list => list.map(([a, b]) => [a + from, b + from]);
+  const order = line.words.map((w, i) => `${i + 1}. ${w === word ? '**' : ''}\`${w.phrase}\`${w === word ? '**' : ''}${w.level ? ' (' + w.level + ')' : ''}`);
+  return {
+    markdown: `Read as:\n\n\`\`\`def-lang\n${line.grouped}\n\`\`\`\n` + (line.words.length > 1 ? `Split in this order:\n\n${order.join('\n')}` : order[0].slice(3)),
+    solid: word ? shift(word.own) : [], dotted: word ? shift(word.parts) : [],
+  };
+}
+
 // The indexes with only the definitions the compiler says the file sees. Files that were
 // visible keep their variables and entries; files only the compiler names are added.
 function keepSeen(all, visible, seen) {
@@ -1890,7 +1922,7 @@ function entryDescription(index, line) {
 
 module.exports = {
   entryWordAt, entryDescription,
-  compilerLibraryFolders, parseWords, keepSeen, compilerFor,
+  compilerLibraryFolders, parseWords, keepSeen, compilerFor, parseReading, readingAt,
   COMPILER_HELP, compilerWordAt,
   FLAG_HELP, flagAt, KEY_HELP, keyAt, KERNEL_HELP, selfKeyAt, selfFieldAt, pythonSelfAt, PYTHON_OBJECTS, objectFieldAt, flagWarnings, wrapsOnLine,
   indexText, findDefinitions, findEntry, findVariable, findLinks, sourceOf, headerOf, descriptionOf, splitDescription, readableToRegex,

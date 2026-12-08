@@ -11,21 +11,28 @@ let texts = null; // file path -> text, to learn the languages (`language NAME`)
 let log = null;   // the "def-lang" panel in View > Output
 const listings = new Map(); // file -> what the compiler said it sees
 
-// Asks the compiler which words a saved file sees. Asking loads the file, which runs the C of
-// its libraries' hooks, so only in a trusted workspace. null: fall back to following `use`.
-function seenWords(document) {
+// Asks the compiler about a saved file. Asking loads the file, which runs the C of its
+// libraries' hooks, so only in a trusted workspace. null: nothing to go by.
+function askCompiler(document, args, parse) {
   const file = document.uri.fsPath;
   if (!vscode.workspace.isTrusted || document.languageId !== 'def-lang' || document.isDirty) return Promise.resolve(null);
-  if (!listings.has(file)) {
+  const key = args.join(' ') + '\n' + file;
+  if (!listings.has(key)) {
     const compiler = lib.compilerFor(file, vscode.workspace.getConfiguration('def-lang').get('compiler'));
-    listings.set(file, !compiler ? Promise.resolve(null) : new Promise(done => {
-      require('child_process').execFile(compiler, ['words', file, '--tabs'], { timeout: 20000, maxBuffer: 4e6 }, (error, output, errors) => {
-        if (error) log.appendLine(`words of ${file}: ${errors || error}`);
-        done(error ? null : lib.parseWords(output));
+    listings.set(key, !compiler ? Promise.resolve(null) : new Promise(done => {
+      require('child_process').execFile(compiler, [args[0], file, ...args.slice(1)], { timeout: 20000, maxBuffer: 4e6 }, (error, output, errors) => {
+        if (error) log.appendLine(`${args[0]} of ${file}: ${errors || error}`);
+        done(error ? null : parse(output));
       });
     }));
   }
-  return listings.get(file);
+  return listings.get(key);
+}
+// which words the file sees (else: follow `use`), and how each of its lines is read
+const seenWords = document => askCompiler(document, ['words', '--tabs'], lib.parseWords);
+const readLines = document => askCompiler(document, ['read'], lib.parseReading);
+async function readingAt(document, position) {
+  return lib.readingAt(await readLines(document), position.line, document.lineAt(position.line).text, position.character);
 }
 
 async function visibleTo(document, all) {
@@ -106,11 +113,13 @@ async function indexes(document) {
 // In a .def file that is the whole line; in an HTML template of a package, the
 // def-lang inside {{ ... }}.
 // Underlines the pattern the cursor is in, when its line is one; else what was looked up.
-function underlineAt(document, position, solid, dotted) {
+async function underlineAt(document, position, solid, dotted) {
+  const read = await readingAt(document, position);
   const current = cache && cache.get(document.uri.fsPath);
   const shape = document.languageId === 'def-lang' && current && help.shapeAt(current, position.line, position.character);
   const spans = list => list.map(([start, end]) => new vscode.Range(position.line, start, position.line, end));
-  showUnderline(document, shape ? spans(shape.solid) : solid, shape ? spans(shape.dotted) : dotted);
+  const found = shape || (read && read.solid.length ? read : null); // how the compiler reads it
+  showUnderline(document, found ? spans(found.solid) : solid, found ? spans(found.dotted) : dotted);
 }
 
 // What help.js says about the place under the cursor, with the indexes it read; or null.
@@ -495,6 +504,14 @@ function activate(context) {
     }),
   }));
 
+  // under what a word means: how the compiler reads the whole line
+  context.subscriptions.push(vscode.languages.registerHoverProvider(selector, {
+    provideHover: logged('reading', async (document, position) => {
+      const read = await readingAt(document, position);
+      return read ? new vscode.Hover(new vscode.MarkdownString(read.markdown)) : undefined;
+    }),
+  }));
+
   context.subscriptions.push(vscode.languages.registerHoverProvider(withTemplates, {
     provideHover: logged('hover', async (document, position) => {
       clearUnderline();
@@ -592,7 +609,7 @@ function activate(context) {
         text.appendCodeblock(index.lines[found.found.line].trim(), 'def-lang');
         text.appendMarkdown(where(found.found.file, found.found.line));
       }
-      underlineAt(document, position, found.solid, found.dotted);
+      await underlineAt(document, position, found.solid, found.dotted);
       return new vscode.Hover(text, found.range);
     }),
   }));

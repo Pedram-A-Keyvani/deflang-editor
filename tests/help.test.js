@@ -73,3 +73,11 @@ test('every line that is a pattern underlines its words solid and what fills the
   assert.deepStrictEqual(shows(header, header.indexOf('A SIGN')), [[], ['A', 'SIGN', 'B']]);
   assert.deepStrictEqual(shows('def UNIT of (X as written)', 20), [['as', 'written'], ['X']]);
 });
+
+test('how the compiler reads a line is shown as it says', () => {
+  const reading = lib.parseReading('1\t0-3\t4-9\tactions\tsay VALUE\n1\t6-7\t4-5,8-9\tsums\tA + B\n1\t=\tsay 2 + 3\tsay (2 + 3)\n');
+  const found = lib.readingAt(reading, 0, '    say 2 + 3', 10);
+  assert.deepStrictEqual([found.solid, found.dotted], [[[10, 11]], [[8, 9], [12, 13]]]);
+  assert.match(found.markdown, /say \(2 \+ 3\)[\s\S]*1\. `say VALUE` \(actions\)\n2\. \*\*`A \+ B`\*\* \(sums\)/);
+  assert.strictEqual(lib.readingAt(reading, 0, 'changed since', 3), null);
+});
