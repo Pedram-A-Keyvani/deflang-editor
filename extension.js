@@ -91,8 +91,7 @@ async function indexes(document) {
       ...(document.uri.scheme === 'file' ? [document.uri.fsPath] : [])];
     for (const start of starts) {
       for (const folder of lib.compilerLibraryFolders(start)) {
-        for (const name of fsNode.readdirSync(folder).filter(n => n.endsWith('.def'))) {
-          const file = pathNode.join(folder, name);
+        for (const file of lib.libraryFiles(folder)) {
           if (!texts.has(file)) {
             try { texts.set(file, fsNode.readFileSync(file, 'utf8')); } catch (error) { log.appendLine(`could not read ${file}: ${error}`); }
           }

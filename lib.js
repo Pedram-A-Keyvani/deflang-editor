@@ -387,7 +387,7 @@ function defOrder(startFiles, indexes) {
     if (!index || visited.has(file)) return;
     visited.add(file);
     for (const [kind, value] of index.sequence) {
-      if (kind === 'import') walk(resolveImport(value, file));
+      if (kind === 'import') resolveImports(value, file).forEach(walk);
       else order.set(file + ':' + value, order.size);
     }
   }
@@ -404,7 +404,7 @@ function visibleIndexes(file, indexes) {
     const index = byFile.get(f);
     if (!index || seen.has(f)) return;
     seen.add(f);
-    for (const [kind, value] of index.sequence) if (kind === 'import') walk(resolveImport(value, f));
+    for (const [kind, value] of index.sequence) if (kind === 'import') resolveImports(value, f).forEach(walk);
   }
   for (const start of orderStarts(file)) walk(start);
   return indexes.filter(index => seen.has(index.file));
@@ -815,11 +815,11 @@ function compilerFor(file, setting) {
   }
 }
 
-// The folders of the C compiler's library (deflang-lib, with languages.def in it) for a file:
+// The folders of the C compiler's library (deflang-lib, with languages/def.def in it) for a file:
 // $DEFLANG_LIB, else a deflang-lib folder beside the file's folder or any folder above it.
 function compilerLibraryFolders(file) {
   const found = [];
-  const add = folder => { if (folder && fs.existsSync(path.join(folder, 'languages.def')) && !found.includes(folder)) found.push(folder); };
+  const add = folder => { if (folder && fs.existsSync(path.join(folder, 'languages', 'def.def')) && !found.includes(folder)) found.push(folder); };
   add(process.env.DEFLANG_LIB);
   for (let d = path.dirname(file); ; d = path.dirname(d)) {
     add(path.join(d, 'deflang-lib'));
@@ -828,13 +828,39 @@ function compilerLibraryFolders(file) {
   return found;
 }
 
-function resolveImport(name, fromFile) {
+// The .def files of a folder; a main.def marks a program, so it is not one of them.
+function filesIn(folder) {
+  let names;
+  try { names = fs.readdirSync(folder); } catch { return []; }
+  return names.filter(n => n.endsWith('.def') && n !== 'main.def').sort().map(n => path.join(folder, n));
+}
+
+// Every .def file of a library folder: its own, and those of the folders in it.
+function libraryFiles(folder) {
+  const inside = fs.readdirSync(folder, { withFileTypes: true }).filter(e => e.isDirectory() && !e.name.startsWith('.'));
+  return [folder, ...inside.map(e => path.join(folder, e.name))].flatMap(filesIn);
+}
+
+// The files `use NAME` brings in, as the compiler finds them: NAME.def beside the file or in
+// the libraries, or every file of the folder NAME in either.
+function resolveImports(name, fromFile) {
+  const dirs = [path.dirname(fromFile), programFolder(fromFile), ...compilerLibraryFolders(fromFile)];
+  for (const dir of dirs) {
+    const candidate = path.join(dir, name + '.def');
+    if (candidate !== fromFile && fs.existsSync(candidate)) return [candidate];
+  }
+  const files = [...new Set(dirs.flatMap(dir => filesIn(path.join(dir, name))))].filter(f => f !== fromFile);
+  if (files.length) return files;
+  const one = olderImport(name, fromFile);
+  return one ? [one] : [];
+}
+
+const resolveImport = (name, fromFile) => resolveImports(name, fromFile)[0] || null;
+
+// The older interpreter's libraries, listed in a libraries.toml.
+function olderImport(name, fromFile) {
   const here = path.dirname(fromFile);
   const program = programFolder(fromFile);
-  for (const dir of [here, program, ...compilerLibraryFolders(fromFile)]) {
-    const candidate = path.join(dir, name + '.def');
-    if (fs.existsSync(candidate)) return candidate;
-  }
   // a library: `core` is its main.def, `web/server` its server.def
   const [library, ...inside] = name.split('/');
   const folders = [libraryFolder(program, library)];
@@ -1928,7 +1954,7 @@ module.exports = {
   COMPILER_HELP, compilerWordAt,
   FLAG_HELP, flagAt, KEY_HELP, keyAt, KERNEL_HELP, selfKeyAt, selfFieldAt, pythonSelfAt, PYTHON_OBJECTS, objectFieldAt, flagWarnings, wrapsOnLine,
   indexText, findDefinitions, findEntry, findVariable, findLinks, sourceOf, headerOf, descriptionOf, splitDescription, readableToRegex,
-  packageFolder, programFolder, libraryFolder, linkedFolders, listedLibraries, globalFolder, resolveImport, visibleIndexes, templateExpressionAt, wordAt, phrasesIn, defOrder, orderStarts, structureAt,
+  packageFolder, programFolder, libraryFolder, linkedFolders, listedLibraries, globalFolder, resolveImport, resolveImports, libraryFiles, visibleIndexes, templateExpressionAt, wordAt, phrasesIn, defOrder, orderStarts, structureAt,
   completionsAt, defSnippet, patternParts, importNames, formatText, formatTextWith, bodyLanguageAt,
   variableNames, variablesIn, languageNames, findLanguage, isComment, apiRoutes, viewPaths, htmlReferenceAt, resolveHtmlReference,
   referencesForPhrase, referencesForVariable, referencesForWord, referencesForHtml,
