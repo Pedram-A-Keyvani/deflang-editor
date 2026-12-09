@@ -1,0 +1,88 @@
+{
+  "name": "def-lang package",
+  "scopeName": "source.def-package",
+  "patterns": [
+    {
+      "include": "#comment"
+    },
+    {
+      "include": "#line"
+    }
+  ],
+  "repository": {
+    "comment": {
+      "match": "//.*$",
+      "name": "comment.line.double-slash.def.package"
+    },
+    "line": {
+      "patterns": [
+        {
+          "match": "^\\s*(start)\\s+(\\S+\\.def)\\b",
+          "captures": {
+            "1": {
+              "name": "keyword.control.def.package"
+            },
+            "2": {
+              "name": "string.quoted.double.def.package"
+            }
+          }
+        },
+        {
+          "match": "^\\s*(needs)\\s+(\\S+)\\s+(v\\d+\\.\\d+\\.\\d+)\\s+(as)\\s+([\\w-]+)",
+          "captures": {
+            "1": {
+              "name": "keyword.control.def.package"
+            },
+            "2": {
+              "name": "entity.name.namespace.def.package"
+            },
+            "3": {
+              "name": "constant.numeric.def.package"
+            },
+            "4": {
+              "name": "keyword.other.def.package"
+            },
+            "5": {
+              "name": "variable.parameter.def.package"
+            }
+          }
+        },
+        {
+          "match": "^\\s*(replace)\\s+(\\S+)\\s+(=>)\\s+(\\S+)",
+          "captures": {
+            "1": {
+              "name": "keyword.control.def.package"
+            },
+            "2": {
+              "name": "entity.name.namespace.def.package"
+            },
+            "3": {
+              "name": "keyword.operator.def.package"
+            },
+            "4": {
+              "name": "string.quoted.double.def.package"
+            }
+          }
+        },
+        {
+          "match": "^\\s*(\\S+)\\s+(v\\d+\\.\\d+\\.\\d+)\\s+(\\S+)\\s*$",
+          "captures": {
+            "1": {
+              "name": "entity.name.namespace.def.package"
+            },
+            "2": {
+              "name": "constant.numeric.def.package"
+            },
+            "3": {
+              "name": "comment.line.double-slash.def.package"
+            }
+          }
+        },
+        {
+          "match": "\\S+",
+          "name": "invalid.illegal.message.def"
+        }
+      ]
+    }
+  }
+}

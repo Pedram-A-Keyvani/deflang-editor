@@ -78,7 +78,7 @@ async function indexes(document) {
     // the packages an app is built with (package.txt, package.sum): the words its files are read with
     const starts = [...(vscode.workspace.workspaceFolders || []).map(f => pathNode.join(f.uri.fsPath, 'x.def')),
       ...(document.uri.scheme === 'file' ? [document.uri.fsPath] : [])];
-    for (const uri of await vscode.workspace.findFiles('**/package.txt', '**/node_modules/**', 500)) starts.push(pathNode.join(pathNode.dirname(uri.fsPath), 'main.def'));
+    for (const uri of await vscode.workspace.findFiles('**/package.txt', '**/node_modules/**', 500)) starts.push(pathNode.join(pathNode.dirname(uri.fsPath), lib.startOf(pathNode.dirname(uri.fsPath)) || 'x.def'));
     for (const start of starts) {
       for (const folder of lib.compilerLibraryFolders(start)) {
         for (const file of lib.libraryFiles(folder)) {
@@ -256,6 +256,7 @@ function where(file, line) {
 function activate(context) {
   setTimeout(() => watchFlags(context), 0);
   registerCommands(context);
+  registerPackageFiles(context);
   serveBodies(context);
   log = vscode.window.createOutputChannel('def-lang');
   context.subscriptions.push(log);
@@ -667,6 +668,67 @@ async function needCompiler(context) {
   } else if (choice === never) context.globalState.update('def-lang.dontAskSetUp', version);
 }
 
+// package.txt and package.sum: hover says what a line means and where its package is; Ctrl+click
+// goes to the start file or to the package; completion offers the three line words
+function registerPackageFiles(context) {
+  const selector = { language: 'def-package' };
+  const placeOf = (file, word) => {
+    const target = lib.packageTarget(file, word);
+    if (!target || !fsNode.existsSync(target)) return null;
+    if (!fsNode.statSync(target).isDirectory()) return target;
+    for (const candidate of ['package.txt']) if (fsNode.existsSync(pathNode.join(target, candidate))) return pathNode.join(target, candidate);
+    return lib.filesIn(target)[0] || null;
+  };
+  context.subscriptions.push(vscode.languages.registerHoverProvider(selector, {
+    provideHover: logged('package hover', (document, position) => {
+      const file = document.uri.fsPath;
+      const word = lib.packageWordAt(document.lineAt(position.line).text, position.character);
+      if (!word) return undefined;
+      const range = new vscode.Range(position.line, word.start, position.line, word.end);
+      const text = new vscode.MarkdownString();
+      if (word.help) text.appendMarkdown(word.help);
+      else if (word.kind === 'address') {
+        const target = lib.packageTarget(file, word);
+        const as = word.line[0] === 'needs' ? word.line[4] : null;
+        text.appendMarkdown(`**${word.value}**: ${as ? `called \`${as}\` here (\`use ${as}/FILE\`), ` : ''}${word.line[0] === 'needs' ? `version ${word.line[2]}` : 'replaced by a folder'}\n\n`);
+        text.appendMarkdown(target && fsNode.existsSync(target) ? `Kept in \`${target}\`.` : 'Not installed: run `deflang install`.');
+      } else if (word.kind === 'name') {
+        text.appendMarkdown(`**${word.value}**: what this package calls \`${word.line[1]}\`. \`use ${word.value}/FILE\` brings in a file of it, and \`use ${word.value}\` all the files at its top.`);
+      } else if (word.kind === 'version') {
+        text.appendMarkdown(`**${word.value}**: a tag of the package's git repository.`);
+      } else if (word.kind === 'file') {
+        const target = lib.packageTarget(file, word);
+        text.appendMarkdown(target && fsNode.existsSync(target) ? `**${word.value}**: where the program starts.` : `**${word.value}**: there is no such file.`);
+      } else if (word.kind === 'folder') {
+        const target = lib.packageTarget(file, word);
+        text.appendMarkdown(target && fsNode.existsSync(target) ? `**${word.value}**: the folder used instead of \`${word.line[1]}\`.` : `**${word.value}**: there is no such folder.`);
+      }
+      return new vscode.Hover(text, range);
+    }),
+  }));
+  context.subscriptions.push(vscode.languages.registerDefinitionProvider(selector, {
+    provideDefinition: logged('package definition', (document, position) => {
+      const word = lib.packageWordAt(document.lineAt(position.line).text, position.character);
+      const target = word && placeOf(document.uri.fsPath, word);
+      return target ? new vscode.Location(vscode.Uri.file(target), new vscode.Position(0, 0)) : undefined;
+    }),
+  }));
+  context.subscriptions.push(vscode.languages.registerCompletionItemProvider(selector, {
+    provideCompletionItems: logged('package completion', (document, position) => {
+      const before = document.lineAt(position.line).text.slice(0, position.character);
+      if (/^\s*\w*$/.test(before)) {
+        return ['start', 'needs', 'replace'].map(word => {
+          const item = new vscode.CompletionItem(word, vscode.CompletionItemKind.Keyword);
+          item.documentation = new vscode.MarkdownString(lib.PACKAGE_HELP[word]);
+          return item;
+        });
+      }
+      if (/^\s*needs\s+\S+\s+\S+\s+\w*$/.test(before)) return [new vscode.CompletionItem('as', vscode.CompletionItemKind.Keyword)];
+      return undefined;
+    }),
+  }));
+}
+
 function registerCommands(context) {
   const fileOf = uri => (uri && uri.fsPath) || (vscode.window.activeTextEditor && vscode.window.activeTextEditor.document.uri.fsPath);
   context.subscriptions.push(vscode.commands.registerCommand('def-lang.run', logged('run', async uri => {
@@ -674,9 +736,9 @@ function registerCommands(context) {
     if (!file || !file.endsWith('.def')) return vscode.window.showInformationMessage('Open a .def file to run it.');
     const document = vscode.workspace.textDocuments.find(d => d.uri.fsPath === file);
     if (document && document.isDirty) await document.save();
-    // a file of an app runs the app (its main.def); a library's file is not a program
+    // a file of an app runs the app (its package.txt's start file); a library's file is not a program
     const folder = lib.appFolder(file);
-    const target = fsNode.existsSync(pathNode.join(folder, 'main.def')) ? folder : file;
+    const target = lib.startOf(folder) ? folder : file;
     terminal(context, 'def-lang: ' + pathNode.basename(target), folder).sendText(`${deflangCommand(file)} run ${quote(target)}`);
   })));
   context.subscriptions.push(vscode.commands.registerCommand('def-lang.checkForUpdates', logged('check for updates', () => checkForUpdates(context, true))));

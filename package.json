@@ -2,7 +2,7 @@
   "name": "def-lang",
   "displayName": "def-lang",
   "description": "The def-lang language: edit .def programs and TOML configuration, with IntelliSense for library and settings files",
-  "version": "0.66.0",
+  "version": "0.67.0",
   "publisher": "def-lang",
   "license": "MIT",
   "engines": {
@@ -23,6 +23,7 @@
   },
   "activationEvents": [
     "onLanguage:def-lang",
+    "onLanguage:def-package",
     "onLanguage:html",
     "onCommand:def-lang.run",
     "onCommand:def-lang.checkForUpdates",
@@ -54,6 +55,17 @@
           ".toml"
         ],
         "configuration": "./toml-language-configuration.json"
+      },
+      {
+        "id": "def-package",
+        "aliases": [
+          "def-lang package"
+        ],
+        "filenames": [
+          "package.txt",
+          "package.sum"
+        ],
+        "configuration": "./package-language-configuration.json"
       }
     ],
     "grammars": [
@@ -82,6 +94,11 @@
         "language": "toml",
         "scopeName": "source.toml",
         "path": "./syntaxes/toml.tmLanguage.json"
+      },
+      {
+        "language": "def-package",
+        "scopeName": "source.def-package",
+        "path": "./syntaxes/def-package.tmLanguage.json"
       }
     ],
     "configurationDefaults": {

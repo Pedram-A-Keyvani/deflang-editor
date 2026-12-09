@@ -8,7 +8,7 @@ from pathlib import Path
 
 HERE = Path(__file__).parent
 FILES = ["package.json", "language-configuration.json", "toml-language-configuration.json",
-         "syntaxes/def.tmLanguage.json", "syntaxes/toml.tmLanguage.json", "README.md",
+         "syntaxes/def.tmLanguage.json", "syntaxes/toml.tmLanguage.json", "syntaxes/def-package.tmLanguage.json", "package-language-configuration.json", "README.md",
          "extension.js", "lib.js", "help.js", "palette.json"]
 
 package = json.loads((HERE / "package.json").read_text())

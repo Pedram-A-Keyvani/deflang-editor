@@ -175,21 +175,20 @@ test('the C of an entry hook is not read as def-lang', { skip: !fs.existsSync(pa
 test('`use` finds the libraries of the packages an app lists', () => {
   const top = fs.mkdtempSync(path.join(require('os').tmpdir(), 'pkg-'));
   const write = (file, text) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, text); };
-  write(path.join(top, 'lib', 'package.txt'), 'package example.test/lib\n');
-  for (const file of ['math.def', 'flags/for.def', 'flags/level.def']) write(path.join(top, 'lib', file), '');
-  write(path.join(top, 'cache', 'example.test', 'other@v1.0.0', 'package.txt'), 'package example.test/other\nneeds example.test/lib v0.1.0\n');
+    for (const file of ['math.def', 'flags/for.def', 'flags/level.def']) write(path.join(top, 'lib', file), '');
+  write(path.join(top, 'cache', 'example.test', 'other@v1.0.0', 'package.txt'), 'needs example.test/lib v0.1.0 as lib\n');
   write(path.join(top, 'cache', 'example.test', 'other@v1.0.0', 'circle.def'), '');
   write(path.join(top, 'cache', 'example.test', 'lib@v0.1.0', 'math.def'), '');
-  write(path.join(top, 'app', 'package.txt'), 'package app\nneeds example.test/lib v0.1.0\nneeds example.test/other v1.0.0\nreplace example.test/lib => ../lib\n');
+  write(path.join(top, 'app', 'package.txt'), 'start app.def\nneeds example.test/lib v0.1.0 as lib\nneeds example.test/other v1.0.0 as other\nreplace example.test/lib => ../lib\n');
   write(path.join(top, 'app', 'package.sum'), 'example.test/other v1.0.0 abc\n');
-  write(path.join(top, 'app', 'main.def'), '');
+  write(path.join(top, 'app', 'app.def'), '');
   write(path.join(top, 'app', 'parts', 'part.def'), '');
   write(path.join(top, 'app', 'flags', 'own.def'), '');
   const before = process.env.DEFLANG_PKG;
   process.env.DEFLANG_PKG = path.join(top, 'cache');
-  const names = (name, from = 'main.def') => lib.resolveImports(name, path.join(top, 'app', from)).map(f => path.relative(top, f));
+  const names = (name, from = 'app.def') => lib.resolveImports(name, path.join(top, 'app', from)).map(f => path.relative(top, f));
   assert.deepEqual(names('lib/math'), [path.join('lib', 'math.def')]);
-  assert.deepEqual(names('example.test/lib/math'), [path.join('lib', 'math.def')]);
+  assert.deepEqual(names('example.test/lib/math'), []); // the address is not a name
   assert.deepEqual(names('lib/flags'), [path.join('lib', 'flags', 'for.def'), path.join('lib', 'flags', 'level.def')]);
   assert.deepEqual(names('lib'), [path.join('lib', 'math.def')]);
   assert.deepEqual(names('flags'), [path.join('app', 'flags', 'own.def')]);
@@ -248,4 +247,19 @@ test('only the definitions the compiler says a file sees are offered', () => {
   const hits = lib.findDefinitions('say 2 doubled', 8, kept);
   assert.deepEqual(hits.map(h => [h.file, h.line]), [[near, 0]]);
   assert.equal(lib.findDefinitions('say 2 tripled', 8, kept).length, 0);
+});
+
+test('the words of a package.txt line are told apart', () => {
+  const at = (line, text) => { const w = lib.packageWordAt(line, line.indexOf(text) + 1); return w && [w.kind, w.value]; };
+  assert.deepEqual(at('start website.def', 'start'), ['keyword', 'start']);
+  assert.deepEqual(at('start website.def', 'website'), ['file', 'website.def']);
+  const needs = 'needs github.com/a/shapes v1.2.0 as geo // note';
+  assert.deepEqual(at(needs, 'github'), ['address', 'github.com/a/shapes']);
+  assert.deepEqual(at(needs, 'v1'), ['version', 'v1.2.0']);
+  assert.deepEqual(at(needs, 'geo'), ['name', 'geo']);
+  assert.equal(at(needs, 'note'), null);
+  const replace = 'replace github.com/a/shapes => ../shapes';
+  assert.deepEqual(at(replace, '../shapes'), ['folder', '../shapes']);
+  assert.deepEqual(at(replace, '=>'), ['keyword', '=>']);
+  assert.equal(at('package github.com/a/shapes', 'github'), null);
 });

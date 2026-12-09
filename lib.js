@@ -398,7 +398,7 @@ function defOrder(startFiles, indexes) {
   return order;
 }
 
-// The files whose defs `file` can use: the files its program uses (from main.def or
+// The files whose defs `file` can use: the files its program uses (from its start file or
 // init.def) and the file itself, like the engine sees them.
 function visibleIndexes(file, indexes) {
   const byFile = new Map(indexes.map(index => [index.file, index]));
@@ -413,11 +413,11 @@ function visibleIndexes(file, indexes) {
   return indexes.filter(index => seen.has(index.file));
 }
 
-// Where to start reading the order for a file: its package's main.def, the
+// Where to start reading the order for a file: its package's start file, the
 // project's init.def, then the file itself.
 function orderStarts(file) {
   const home = packageFolder(file);
-  const starts = [home && path.join(home, 'main.def'), resolveImport('core', file), file].filter(Boolean);
+  const starts = [home && startOf(home) && path.join(home, startOf(home)), resolveImport('core', file), file].filter(Boolean);
   // A library topic (`deflang-lib/errors/main.def`) is its own engine program, but
   // while authoring it the editor should see the collection's words: its sibling
   // `core` library, which uses every topic. Otherwise the only visible defs are the
@@ -829,20 +829,25 @@ function compilerFor(file, setting) {
 // of those it may use. A package is kept in ~/.deflang/pkg/ADDRESS@VERSION, or `replace`d by a folder.
 const packageCache = () => process.env.DEFLANG_PKG || path.join(os.homedir(), '.deflang', 'pkg');
 
-// The app a file belongs to: its folder, or the nearest one above it with a main.def.
+// The file a package starts in: its package.txt's `start FILE` line, or null (a library).
+function startOf(folder) {
+  let text;
+  try { text = fs.readFileSync(path.join(folder, 'package.txt'), 'utf8'); } catch { return null; }
+  for (const line of text.split('\n')) {
+    const m = /^\s*start\s+(\S+)\s*$/.exec(line);
+    if (m) return m[1];
+  }
+  return null;
+}
+
+// The app a file belongs to: its folder, or the nearest one above it with a package.txt.
 function appFolder(file) {
   for (let d = path.dirname(file); ; d = path.dirname(d)) {
-    if (fs.existsSync(path.join(d, 'main.def'))) return d;
+    if (fs.existsSync(path.join(d, 'package.txt'))) return d;
     if (path.dirname(d) === d) return path.dirname(file);
   }
 }
 
-// The last word of an address: `github.com/a/shapes` is `shapes` (and `.../shapes/v2` too).
-function shortName(address) {
-  const parts = address.split('/');
-  if (parts.length > 1 && /^v\d+$/.test(parts[parts.length - 1])) parts.pop();
-  return parts[parts.length - 1];
-}
 
 function readLines(file) {
   try { return fs.readFileSync(file, 'utf8').split('\n').map(l => l.trim().split(/\s+/)).filter(p => p[0] && !p[0].startsWith('//')); } catch { return null; }
@@ -853,11 +858,10 @@ function packagesFor(file) {
   const app = appFolder(file);
   const lines = readLines(path.join(app, 'package.txt'));
   if (!lines) return [];
-  const own = { address: (lines.find(p => p[0] === 'package') || [])[1] || path.basename(app), version: '', folder: app, needs: [] };
-  own.name = shortName(own.address);
+  const own = { address: path.basename(app), version: '', folder: app, needs: [], names: [] };
   const all = [own];
-  for (const p of lines.filter(p => p[0] === 'replace' && p[2] === '=>')) all.push({ address: p[1], name: shortName(p[1]), version: '', folder: path.resolve(app, p[3]), needs: [] });
-  for (const p of readLines(path.join(app, 'package.sum')) || []) all.push({ address: p[0], name: shortName(p[0]), version: p[1], folder: path.join(packageCache(), `${p[0]}@${p[1]}`), needs: [] });
+  for (const p of lines.filter(p => p[0] === 'replace' && p[2] === '=>')) all.push({ address: p[1], version: '', folder: path.resolve(app, p[3]), needs: [], names: [] });
+  for (const p of readLines(path.join(app, 'package.sum')) || []) all.push({ address: p[0], version: p[1], folder: path.join(packageCache(), `${p[0]}@${p[1]}`), needs: [], names: [] });
   // a package's file has no app of its own to tell the versions: the newest one kept will do
   const kept = address => {
     const at = path.join(packageCache(), path.dirname(address));
@@ -866,19 +870,74 @@ function packagesFor(file) {
     const number = n => n.split('@v')[1].split('.').map(Number);
     names.sort((x, y) => { const a = number(x), b = number(y); return (a[0] - b[0]) || (a[1] - b[1]) || (a[2] - b[2]); });
     const last = names[names.length - 1];
-    return last && { address, name: shortName(address), version: last.split('@')[1], folder: path.join(at, last), needs: [] };
+    return last && { address, version: last.split('@')[1], folder: path.join(at, last), needs: [], names: [] };
   };
   const needsOf = (pkg, text) => {
     for (const p of text || []) {
       if (p[0] !== 'needs') continue;
       let used = all.find((o, i) => i && o.address === p[1]);
-      if (!used && pkg === all[0] && !fs.existsSync(path.join(pkg.folder, 'main.def')) && path.relative(packageCache(), pkg.folder).startsWith('..') === false) used = kept(p[1]);
-      if (used) pkg.needs.push(used);
+      if (!used && pkg === all[0] && !startOf(pkg.folder) && path.relative(packageCache(), pkg.folder).startsWith('..') === false) used = kept(p[1]);
+      if (used && p[3] === 'as' && p[4]) { pkg.needs.push(used); pkg.names.push(p[4]); }
     }
   };
   needsOf(own, lines);
   for (const pkg of all.slice(1)) needsOf(pkg, readLines(path.join(pkg.folder, 'package.txt')));
   return all;
+}
+
+// ---- package.txt: its lines are `start FILE`, `needs ADDRESS VERSION as NAME` and `replace ADDRESS => FOLDER`
+const PACKAGE_HELP = {
+  start: '**start FILE**: the file the app begins in. `deflang run` (with no program) runs it, and it can have any name. A package without a `start` line is a library: it has words but no program.',
+  needs: '**needs ADDRESS VERSION as NAME**: this package uses another one. ADDRESS is where git finds it, VERSION a tag like `v1.2.0`, and NAME what this package calls it: `use NAME/FILE` brings in a file of it. `deflang add` writes this line.',
+  as: '**as NAME**: what this package calls the one it needs. A name is used once, and `kernel` is taken.',
+  replace: '**replace ADDRESS => FOLDER**: an app uses the folder instead of the fetched package, to work on it. It is ignored in a package that another one uses, and the folder is written from this one.',
+  '=>': '**=>**: the folder after it stands in for the package before it.',
+};
+
+// The words of a package.txt line with their columns (a `//` starts a comment).
+function packageWords(line) {
+  const cut = line.indexOf('//');
+  const text = cut >= 0 ? line.slice(0, cut) : line;
+  const words = [];
+  for (const m of text.matchAll(/\S+/g)) words.push({ text: m[0], start: m.index, end: m.index + m[0].length });
+  return words;
+}
+
+// What the word at `character` of a package.txt line is: { kind: 'keyword'|'address'|'version'|'name'|'file'|'folder',
+// value, start, end, help? } or null. An address is a package; a name is `as NAME`.
+function packageWordAt(line, character) {
+  const words = packageWords(line);
+  const i = words.findIndex(w => character >= w.start && character <= w.end);
+  if (i < 0) return null;
+  const w = words[i], keyword = words[0].text;
+  const at = (kind, help) => ({ kind, value: w.text, start: w.start, end: w.end, line: words.map(x => x.text), help });
+  if (i === 0) return PACKAGE_HELP[w.text] ? at('keyword', PACKAGE_HELP[w.text]) : null;
+  if (keyword === 'start' && i === 1) return at('file');
+  if (keyword === 'needs') {
+    if (i === 1) return at('address');
+    if (i === 2) return at('version');
+    if (i === 3 && w.text === 'as') return at('keyword', PACKAGE_HELP.as);
+    if (i === 4) return at('name');
+  }
+  if (keyword === 'replace') {
+    if (i === 1) return at('address');
+    if (i === 2 && w.text === '=>') return at('keyword', PACKAGE_HELP['=>']);
+    if (i === 3) return at('folder');
+  }
+  return null;
+}
+
+// Where a package.txt word leads: a file or folder, or null. `address`: the package's folder as the
+// app is built with it (installed or replaced); `file`/`folder`: relative to the package.txt.
+function packageTarget(file, word) {
+  const here = path.dirname(file);
+  if (word.kind === 'file') return path.resolve(here, word.value);
+  if (word.kind === 'folder') return path.resolve(here, word.value);
+  if (word.kind === 'address') {
+    const found = packagesFor(file).find((p, i) => i && p.address === word.value);
+    return found ? found.folder : null;
+  }
+  return null;
 }
 
 // The package a file is in: the app, for what is in no other.
@@ -895,11 +954,12 @@ function compilerLibraryFolders(file) {
   return packagesFor(file).slice(1).map(p => p.folder).filter(f => fs.existsSync(f));
 }
 
-// The .def files of a folder; a main.def marks a program, so it is not one of them.
+// The .def files of a folder; the file a package starts in is a program, so it is not one of them.
 function filesIn(folder) {
   let names;
   try { names = fs.readdirSync(folder); } catch { return []; }
-  return names.filter(n => n.endsWith('.def') && n !== 'main.def').sort().map(n => path.join(folder, n));
+  const start = startOf(folder);
+  return names.filter(n => n.endsWith('.def') && n !== start).sort().map(n => path.join(folder, n));
 }
 
 // Every .def file of a library folder: its own, and those of the folders in it.
@@ -910,7 +970,7 @@ function libraryFiles(folder) {
 
 // The files `use NAME` brings in, as the compiler finds them: NAME.def, or every file of the folder
 // NAME, beside the file or at the top of its package; or PACKAGE/NAME in a package its own
-// package needs (PACKAGE: the address or its last word), and PACKAGE alone is every file at the top.
+// package needs (PACKAGE: the name its `needs ... as NAME` line gives), and PACKAGE alone is every file at the top.
 function resolveImports(name, fromFile) {
   const packages = packagesFor(fromFile);
   const owner = packageOf(fromFile, packages);
@@ -920,14 +980,12 @@ function resolveImports(name, fromFile) {
     if (folder) found.push(...filesIn(folder).filter(f => f !== fromFile));
   };
   for (const dir of new Set([path.dirname(fromFile), owner && owner.folder].filter(Boolean))) add(path.join(dir, name + '.def'), path.join(dir, name));
-  for (const pkg of (owner && owner.needs) || []) {
+  for (const [i, pkg] of ((owner && owner.needs) || []).entries()) {
     if (found.length) break;
-    for (const prefix of [pkg.address, pkg.name]) {
-      const rest = name === prefix ? '' : name.startsWith(prefix + '/') ? name.slice(prefix.length + 1) : null;
-      if (rest === null) continue;
-      add(rest ? path.join(pkg.folder, rest + '.def') : null, path.join(pkg.folder, rest));
-      break;
-    }
+    const prefix = owner.names[i];
+    const rest = name === prefix ? '' : name.startsWith(prefix + '/') ? name.slice(prefix.length + 1) : null;
+    if (rest === null) continue;
+    add(rest ? path.join(pkg.folder, rest + '.def') : null, path.join(pkg.folder, rest));
   }
   const files = [...new Set(found)];
   if (files.length) return files;
@@ -953,11 +1011,11 @@ function olderImport(name, fromFile) {
   return null;
 }
 
-// The program a file belongs to: the nearest folder above it with a main.def or a
+// The program a file belongs to: the nearest folder above it with a package.txt or a
 // libraries.toml, else the file's own folder (like the engine's program folder).
 function programFolder(file) {
   for (let d = path.dirname(file); ; d = path.dirname(d)) {
-    if (fs.existsSync(path.join(d, 'main.def')) || fs.existsSync(path.join(d, 'libraries.toml'))) return d;
+    if (fs.existsSync(path.join(d, 'package.txt')) || fs.existsSync(path.join(d, 'libraries.toml'))) return d;
     if (path.dirname(d) === d) return path.dirname(file);
   }
 }
@@ -1130,15 +1188,15 @@ function resolveHtmlReference(reference, file, indexes) {
   return found;
 }
 
-// The package a file belongs to: the nearest folder above it with a main.def, or null.
+// The package a file belongs to: the nearest folder above it with a package.txt, or null.
 function packageFolder(file) {
   for (let d = path.dirname(file); ; d = path.dirname(d)) {
-    if (fs.existsSync(path.join(d, 'main.def'))) return d;
+    if (fs.existsSync(path.join(d, 'package.txt'))) return d;
     if (path.dirname(d) === d) return null;
   }
 }
 
-// `template "pages/x.html"`: relative to the program folder (the nearest folder with a main.def).
+// `template "pages/x.html"`: relative to the program folder (the nearest folder with a package.txt).
 function resolveProgramFile(name, fromFile) {
   if (path.isAbsolute(name)) return fs.existsSync(name) ? name : null;
   const dir = packageFolder(fromFile) || path.dirname(fromFile);
@@ -1630,7 +1688,7 @@ function importNames(file) {
         if (depth > 0 && !entry.name.startsWith('.') && entry.name !== 'libraries' && entry.name !== 'node_modules') defsIn(path.join(folder, entry.name), depth - 1, prefix + entry.name + '/');
       } else if (entry.name.endsWith('.def')) {
         const full = path.join(folder, entry.name);
-        if (full !== file && entry.name !== 'main.def') names.add(prefix + entry.name.slice(0, -4));
+        if (full !== file && entry.name !== startOf(folder)) names.add(prefix + entry.name.slice(0, -4));
       }
     }
   };
@@ -1640,7 +1698,7 @@ function importNames(file) {
     names.add(name);
     let files = [];
     try { files = fs.readdirSync(folder); } catch { return; }
-    for (const f of files) if (f.endsWith('.def') && f !== 'main.def') names.add(name + '/' + f.slice(0, -4));
+    for (const f of files) if (f.endsWith('.def') && f !== startOf(folder)) names.add(name + '/' + f.slice(0, -4));
   };
   let copies = [];
   try { copies = fs.readdirSync(path.join(program, 'libraries')); } catch {}
@@ -2042,7 +2100,7 @@ module.exports = {
   COMPILER_HELP, compilerWordAt,
   FLAG_HELP, flagAt, KEY_HELP, keyAt, KERNEL_HELP, selfKeyAt, selfFieldAt, pythonSelfAt, PYTHON_OBJECTS, objectFieldAt, flagWarnings, wrapsOnLine,
   indexText, findDefinitions, findEntry, findVariable, findLinks, sourceOf, headerOf, descriptionOf, splitDescription, readableToRegex,
-  packageFolder, programFolder, libraryFolder, linkedFolders, listedLibraries, globalFolder, resolveImport, resolveImports, libraryFiles, packagesFor, packageOf, visibleIndexes, templateExpressionAt, wordAt, phrasesIn, defOrder, orderStarts, structureAt,
+  appFolder, startOf, filesIn, packageWordAt, packageTarget, PACKAGE_HELP, packageWords, packageFolder, programFolder, libraryFolder, linkedFolders, listedLibraries, globalFolder, resolveImport, resolveImports, libraryFiles, packagesFor, packageOf, visibleIndexes, templateExpressionAt, wordAt, phrasesIn, defOrder, orderStarts, structureAt,
   completionsAt, defSnippet, patternParts, importNames, formatText, formatTextWith, bodyLanguageAt,
   variableNames, variablesIn, languageNames, findLanguage, isComment, apiRoutes, viewPaths, htmlReferenceAt, resolveHtmlReference,
   referencesForPhrase, referencesForVariable, referencesForWord, referencesForHtml,

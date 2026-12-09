@@ -45,7 +45,7 @@ anything. To use another compiler, set `def-lang.deflang` to its full path.
 
 ### Commands
 
-- **Run this program** (the ▶ button on a `.def` file): runs the app's `main.def` with
+- **Run this program** (the ▶ button on a `.def` file): runs the app (the file its `package.txt` says it `start`s in) with
   `deflang run` in a terminal.
 - **New app…**: `deflang new`, in a folder you choose.
 - **Add package…**: `deflang add`, for the app of the open file. Write the address, and
@@ -73,7 +73,10 @@ anything. To use another compiler, set `def-lang.deflang` to its full path.
   workspace, because asking loads the file and runs the C of its libraries' hooks.
 - **Packages**: the extension reads the app's `package.txt` and `package.sum` itself, so `use`
   lines, hover and Ctrl+click reach the libraries of the packages the app lists
-  (`use deflang-lib/math`), and a package's own files see what its own `package.txt` lists.
+  (`use lib/math`), and a package's own files see what its own `package.txt` lists.
+- **package.txt and package.sum**: coloured, with hover on every word (what `start`, `needs`, `as` and
+  `replace` mean, and where a package is kept or whether it is installed), Ctrl+click on the start file or a
+  package to open it, and completion of the line words.
 - **Blocks of html, css and javascript**: `{name}` in a block of `html` shows what fills it in. A
   part the page has the server put in (`{style}`) leads to the line that replaces it
   (`... with "{style}" replaced by site style`) and to what that names. A field the browser fills
