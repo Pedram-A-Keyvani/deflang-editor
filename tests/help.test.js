@@ -16,7 +16,7 @@ cshared
     }
 flag shout
     words shout A0
-    on define in c
+    hook define
         push(&self->word->literal, "x");`;
 const index = lib.indexText('/nowhere/a.def', text);
 const at = (line, word, from = 0) => help.explainAt(index, line, index.lines[line].indexOf(word, from), [index]);
@@ -38,12 +38,12 @@ test('names in C', () => {
 });
 test('entry lines', () => {
   assert.match(at(12, 'words').markdown, /takes after its name/);
-  for (const part of ['on', 'define', 'in', 'c']) {
+  for (const part of ['hook', 'define']) {
     const found = help.explainAt(index, 13, index.lines[13].search(new RegExp('\\b' + part + '\\b')), [index]);
-    assert.deepStrictEqual(found.solid, [[4, 6], [14, 16]]);
-    assert.deepStrictEqual(found.dotted, [[7, 13], [17, 18]]);
+    assert.deepStrictEqual(found.solid, [[4, 8], [9, 15]]);
+    assert.deepStrictEqual(found.dotted, []);
   }
-  assert.match(at(13, 'on').markdown, /on \.\.\. in/);
+  assert.match(at(13, 'hook').markdown, /hook MOMENT/);
   assert.match(at(13, 'define').markdown, /when a word is defined/);
 });
 test('a call is not a declaration', () => {

@@ -97,15 +97,13 @@ def hook_rule(name, scope):
     }
 
 
-# on MOMENT in c: each part colored by itself; the deeper lines are C
+# hook MOMENT: each part colored by itself; the deeper lines are C
 ON_RULE = {
     "name": "meta.on.def",
-    "begin": r"^(\s+)(on)\s+(define|body|line)\s+(in)\s+(c)\s*$",
+    "begin": r"^(\s+)(hook)\s+(define|body|line)\s*$",
     "beginCaptures": {
         "2": {"name": "storage.type.def.def"},
         "3": {"name": "keyword.control.def"},
-        "4": {"name": "storage.type.def.def"},
-        "5": {"name": "storage.modifier.def"},
     },
     "end": r"^(?=\1\S|\S)",
     "patterns": [{"name": "meta.embedded.block.c", "begin": r"^(?=[ \t])", "end": r"^(?=\S)",

@@ -43,7 +43,7 @@ function cAt(index, n) {
   let over = n - 1;
   while (over > header && !(index.lines[over].trim() && /^\s*/.exec(index.lines[over])[0].length < 8)) over--;
   const opener = index.lines[over].trim();
-  if (/^on\s+\w+\s+in\s+c$/.test(opener)) return { kind: 'hook', header };
+  if (/^hook\s+(define|body|line)$/.test(opener)) return { kind: 'hook', header };
   const parsed = HEADER.exec(top);
   return parsed && parsed[2] === 'machine' && /^given\b/.test(opener) ? { kind: 'word', header, given: over } : null;
 }
@@ -266,7 +266,7 @@ const LINES = [
   [/^(use)\s+(\w+)\s+(as)\s+(\w+)\s+(from)\s+(\S+)\s*$/d, 'SDSDSD'],
   [/^(use)\s+(\w+)\s+(from)\s+(\S+)\s*$/d, 'SDSD'],
   [/^(use)\s+(\S+)\s*$/d, 'SD'],
-  [/^\s+(on)\s+(\w+)\s+(in)\s+(c)\s*$/d, 'SDSD'],
+  [/^\s+(hook)\s+(define|body|line)\s*$/d, 'SS'],
   [/^\s+(words)\s+(.+?)\s*$/d, 'SD'],
   [/^\s*(shared)\s+(?!is\b)(\w+)\s+(is)\s+(.+?)\s*$/d, 'SDSV'],
   [/^(language|flag|modifier|statement)\s+(.+?)\s*$/d, 'SD'],
@@ -382,12 +382,11 @@ function wordsAt(index, n, column, all, headers) {
       : `**kernel ${word}**: ${lib.COMPILER_HELP[word] ? lib.COMPILER_HELP[word].replace(/^`kernel \w+`: /, '') : ''}` });
   }
   const indent = /^\s*/.exec(line)[0].length;
-  if (indent && /^\s+(words|on)\s/.test(line) && /^(language|modifier|statement|flag)\b/.test(index.lines[headerAbove(index, n)] || '')) {
-    const on = /^\s+on\s+(\w+)\s+in\s+(c)\s*$/.exec(line);
+  if (indent && /^\s+(words|hook)\s/.test(line) && /^(language|modifier|statement|flag)\b/.test(index.lines[headerAbove(index, n)] || '')) {
+    const on = /^\s+hook\s+(define|body|line)\s*$/.exec(line);
     if (on) {
-      const said = start === line.indexOf(on[1], indent + 2) ? `**${word}**: ${HOOKS[word] || 'the moment the C below runs: `define`, `body` or `line`.'}`
-        : start === line.trimEnd().length - 1 ? '**c**: the language of the lines below. The kernel accepts only `c` here.'
-        : '**on ... in ...**: the lines below are code that the kernel runs while compiling: `on` the moment, `in` the language.';
+      const said = start === line.indexOf(on[1], indent + 5) ? `**${word}**: ${HOOKS[word]}`
+        : '**hook MOMENT**: the C below runs while compiling, at that moment: `define`, `body` or `line`.';
       return answer({ markdown: said });
     }
     if (word === 'words' && start === indent) return answer({ markdown: '**words**: what this entry takes after its name. A0, A1, ... are handed to its hooks in `self->args`.' });
