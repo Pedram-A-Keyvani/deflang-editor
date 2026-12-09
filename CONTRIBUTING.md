@@ -1,8 +1,8 @@
 # Working on the extension
 
 This folder contains the VS Code extension. Python 3 builds the `.vsix`; Node.js runs
-the tests. The interpreter and libraries are separate: the extension runs the
-interpreter selected by `def-lang.folder`.
+the tests. The compiler and libraries are separate: the extension runs the
+compiler selected by `def-lang.deflang`, or the one on your PATH.
 
 | File | Is |
 |---|---|

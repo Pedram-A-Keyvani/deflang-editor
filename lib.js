@@ -24,6 +24,8 @@ function languageNames(texts) {
   for (const text of texts) {
     for (const m of text.matchAll(/^language[ \t]+(\w+(?:[ \t]+\w+)*)[ \t]*$/gm)) names.add(m[1]);
     for (const m of text.matchAll(/^modifier[ \t]+(\w+)[ \t]*$/gm)) names.modifiers.add(m[1]);
+    // another name for a language: `kernel["languages"]["css"] is "html"`
+    for (const m of text.matchAll(/^\w+\["languages"\]\["(\w+)"\][ \t]+is[ \t]+"\w+"[ \t]*$/gm)) names.add(m[1]);
   }
   return names;
 }
@@ -812,8 +814,14 @@ function compilerFor(file, setting) {
   for (let d = path.dirname(file); ; d = path.dirname(d)) {
     const candidate = path.join(d, 'deflang-c', 'deflang');
     if (fs.existsSync(candidate)) return candidate;
-    if (path.dirname(d) === d) return null;
+    if (path.dirname(d) === d) break;
   }
+  // the one on the PATH (`make -C deflang-c install` links it there)
+  for (const folder of (process.env.PATH || '').split(path.delimiter)) {
+    const candidate = path.join(folder, 'deflang');
+    if (folder && fs.existsSync(candidate)) return candidate;
+  }
+  return null;
 }
 
 // ---- packages, as the compiler reads them (see the README of deflang-c): an app's package.txt
@@ -1096,21 +1104,29 @@ function resolveHtmlReference(reference, file, indexes) {
     return samePackageFirst(viewPaths(indexes).filter(v => v.path === reference.value), file).slice(0, 1)
       .map(v => ({ file: v.file, line: v.line, label: 'the view' }));
   }
+  // {name} in a block of html: a place the page has the server fill in (`... with "{name}" replaced
+  // by X`), or a field the browser fills from the answer (`put ... in data at "name"`)
   const found = [];
-  // a program variable of this package; one set inside a def is that def's own
+  const name = reference.value;
+  const replaced = new RegExp('\\bwith\\s+"\\{' + name + '\\}"\\s+replaced\\s+by\\s+(.+?)\\s*$');
+  const put = new RegExp('^\\s*put\\b.+\\bat\\s+"' + name + '"');
   const home = packageFolder(file);
-  let variable = findVariable(reference.value, file, indexes);
-  if (variable) {
-    const line = indexes.find(i => i.file === variable.file).lines[variable.line];
-    if (/^\s/.test(line) || (home && !variable.file.startsWith(home + path.sep))) variable = null;
+  const near = samePackageFirst(indexes.map(index => ({ file: index.file, index })), file).map(x => x.index)
+    .filter(index => !home || index.file.startsWith(home + path.sep) || index.file === file);
+  // the file's own lines first; a file that has any says it all (each view replaces its own {style})
+  near.sort((a, b) => (b.file === file) - (a.file === file));
+  for (const index of near) {
+    if (found.length) break;
+    index.lines.forEach((line, n) => {
+      if (index.pythonLines.has(n) || index.htmlLines.has(n) || index.commentLines.has(n)) return;
+      const by = replaced.exec(line);
+      if (by) {
+        found.push({ file: index.file, line: n, label: 'is replaced by' });
+        const def = findDefinitions(by[1], 0, indexes)[0];
+        if (def) found.push({ file: def.file, line: def.line, label: 'comes from' });
+      } else if (put.test(line)) found.push({ file: index.file, line: n, label: 'is put in the answer by' });
+    });
   }
-  if (variable) found.push({ ...variable, label: 'gets its value' });
-  else {
-    const def = findDefinitions(reference.value, 0, indexes)[0];
-    if (def) found.push({ file: def.file, line: def.line, label: 'is the def' });
-  }
-  const route = samePackageFirst(apiRoutes(indexes).filter(r => r.names.includes(reference.value)), file)[0];
-  if (route) found.push({ file: route.file, line: route.line, label: 'sent by' });
   return found;
 }
 

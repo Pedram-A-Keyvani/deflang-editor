@@ -1,4 +1,4 @@
-// Ctrl+click and hover in .def files and in the {{ ... }} of a package's HTML templates:
+// Ctrl+click and hover in .def files:
 // phrases go to (and show) their def, variables to where they get a value, and
 // use / template / assets are in names open the file.
 'use strict';
@@ -18,7 +18,7 @@ function askCompiler(document, args, parse) {
   if (!vscode.workspace.isTrusted || document.languageId !== 'def-lang' || document.isDirty) return Promise.resolve(null);
   const key = args.join(' ') + '\n' + file;
   if (!listings.has(key)) {
-    const compiler = lib.compilerFor(file, vscode.workspace.getConfiguration('def-lang').get('compiler'));
+    const compiler = lib.compilerFor(file, (vscode.workspace.getConfiguration('def-lang').get('deflang') || '').trim());
     listings.set(key, !compiler ? Promise.resolve(null) : new Promise(done => {
       require('child_process').execFile(compiler, [args[0], file, ...args.slice(1)], { timeout: 20000, maxBuffer: 4e6 }, (error, output, errors) => {
         if (error) log.appendLine(`${args[0]} of ${file}: ${errors || error}`);
@@ -44,7 +44,7 @@ async function visibleTo(document, all) {
 // Hover marks its text with a faint background that is hard to see in dark themes,
 // so the hovered use of a def is underlined, spaces included: its fixed words in
 // one colour, the parts that fill its arguments in another (settings
-// "def-lang.underline.wordColor" and "def-lang.underline.argumentColor").
+// "def-lang.colors.dark.underlineWord" and "def-lang.colors.dark.underlineArgument", and the light ones).
 let underline = null;
 let dotted = null; // the argument line
 let underlined = null; // the editor that has the underline now
@@ -74,17 +74,6 @@ async function indexes(document) {
       try {
         texts.set(uri.fsPath, Buffer.from(await vscode.workspace.fs.readFile(uri)).toString('utf8'));
       } catch (error) { log.appendLine(`could not read ${uri.fsPath}: ${error}`); }
-    }
-    // libraries a program links to outside the workspace are part of it too
-    for (const uri of await vscode.workspace.findFiles('**/libraries.toml', '**/node_modules/**', 500)) {
-      for (const folder of lib.linkedFolders(require('path').dirname(uri.fsPath))) {
-        for (const name of require('fs').readdirSync(folder).filter(n => n.endsWith('.def'))) {
-          const file = require('path').join(folder, name);
-          if (!texts.has(file)) {
-            try { texts.set(file, require('fs').readFileSync(file, 'utf8')); } catch (error) { log.appendLine(`could not read ${file}: ${error}`); }
-          }
-        }
-      }
     }
     // the packages an app is built with (package.txt, package.sum): the words its files are read with
     const starts = [...(vscode.workspace.workspaceFolders || []).map(f => pathNode.join(f.uri.fsPath, 'x.def')),
@@ -151,7 +140,7 @@ async function lookup(document, position) {
     const reference = lib.htmlReferenceAt(line, position.character);
     if (!reference) return null;
     const targets = lib.resolveHtmlReference(reference, document.uri.fsPath, all);
-    if (!targets.length) return null;
+    if (!targets.length && reference.kind !== 'field') return null;
     const where = new vscode.Range(position.line, reference.start, position.line, reference.end);
     return { all, html: reference, targets, range: where, solid: [where], dotted: [] };
   }
@@ -224,164 +213,6 @@ function logged(name, provide) {
   };
 }
 
-async function tomlCompletions(document, position) {
-  const line = document.lineAt(position.line).text;
-  const before = line.slice(0, position.character);
-  const basename = pathNode.basename(document.uri.fsPath).toLowerCase();
-  const items = [];
-  const add = (label, insert, start, detail, kind = vscode.CompletionItemKind.Value) => {
-    const item = new vscode.CompletionItem(label, kind);
-    item.insertText = new vscode.SnippetString(insert);
-    item.range = new vscode.Range(position.line, start, position.line, position.character);
-    if (detail) item.detail = detail;
-    items.push(item);
-  };
-  const wordStart = position.character - ((before.match(/[\w-]*$/) || [''])[0].length);
-
-  if (basename === 'libraries.toml') {
-    const inline = /^\s*[\w-]+\s*=\s*\{([^}]*)$/.exec(before);
-    if (inline) {
-      const value = /\b(from|version|global|link)\s*=\s*(?:"([^"]*)|([^,\s}]*))$/.exec(before);
-      if (value) {
-        const key = value[1];
-        const current = value[2] ?? value[3] ?? '';
-        const quoteStart = value[2] === undefined ? null : position.character - current.length;
-        if (key === 'global' || key === 'link') {
-          for (const choice of ['true', 'false']) add(choice, choice, wordStart, 'TOML boolean');
-        } else if (key === 'from') {
-          const libraries = await tomlLibraryMetadata();
-          const hash = current.lastIndexOf('#');
-          const prefix = hash >= 0 ? current.slice(0, hash + 1) : '';
-          const fragment = hash >= 0 ? current.slice(hash + 1) : current;
-          const start = hash >= 0 ? position.character - fragment.length : (quoteStart ?? wordStart);
-          for (const library of libraries) {
-            const source = prefix ? library.name : `https://github.com/Pedram-A-Keyvani/deflang-lib.git#${library.name}`;
-            if (!source.toLowerCase().includes(fragment.toLowerCase())) continue;
-            add(library.name, source, start, `Library${library.version ? ` · version ${library.version}` : ''}`);
-          }
-        } else if (key === 'version') {
-          const source = /\bfrom\s*=\s*"[^"]*#([\w-]+)/.exec(before);
-          const libraries = await tomlLibraryMetadata();
-          const library = source && libraries.find(candidate => candidate.name === source[1]);
-          if (library?.version) add(library.version, library.version, position.character - current.length, 'Library version');
-        }
-        return items;
-      }
-
-      const used = new Set([...inline[1].matchAll(/\b(from|version|global|link)\s*=/g)].map(m => m[1]));
-      const fragment = (before.match(/[\w-]*$/) || [''])[0];
-      const start = position.character - fragment.length;
-      for (const [key, insert] of Object.entries({ from: 'from = "${1:URL#folder}"', version: 'version = "${1:0.1.0}"', global: 'global = true', link: 'link = true' })) {
-        if (!used.has(key) && key.startsWith(fragment)) add(key, insert, start, 'Library source setting', vscode.CompletionItemKind.Property);
-      }
-      return items;
-    }
-
-    if (/^\s*[\w-]*\s*$/.test(before)) {
-      const libraries = await tomlLibraryMetadata();
-      const existing = new Set([...document.getText().matchAll(/^\s*([\w-]+)\s*=\s*\{/gm)].map(m => m[1]));
-      const keyText = before.trimEnd();
-      const fragment = (keyText.match(/[\w-]*$/) || [''])[0];
-      const start = position.character - (before.length - keyText.length) - fragment.length;
-      for (const library of libraries) {
-        if (existing.has(library.name) || !library.name.startsWith(fragment)) continue;
-        const url = `https://github.com/Pedram-A-Keyvani/deflang-lib.git#${library.name}`;
-        const insert = `${library.name} = { from = "${url}"${library.version ? `, version = "${library.version}"` : ''} }`;
-        add(library.name, insert, start, 'def-lang library dependency', vscode.CompletionItemKind.Module);
-      }
-      if (items.length) return items;
-    }
-  }
-
-  const schema = basename === 'settings.toml' ? await tomlSettingsSchema(document.uri.fsPath) : [];
-  const assignment = /^\s*([\w-]+)\s*=\s*(.*)$/.exec(before);
-  if (assignment && !/^[^"']*['"][^'"]*$/.test(assignment[2])) {
-    const expected = schema.find(setting => setting.name === assignment[1]);
-    const choices = expected?.kind === 'true or false' ? ['true', 'false']
-      : expected?.kind === 'a whole number' ? ['0']
-        : expected?.kind === 'a number' ? ['0.0']
-          : expected?.kind === 'a text' ? ['""'] : ['true', 'false', '[]', '{}'];
-    for (const choice of choices) add(choice, choice, wordStart, expected ? `Expected ${expected.kind}` : 'TOML value');
-    return items;
-  }
-
-  if (/^\s*[\w-]*\s*$/.test(before) && schema.length) {
-    const keyText = before.trimEnd();
-    const fragment = (keyText.match(/[\w-]*$/) || [''])[0];
-    const start = position.character - (before.length - keyText.length) - fragment.length;
-    const existing = new Set([...document.getText().matchAll(/^\s*([\w-]+)\s*=/gm)].map(m => m[1]));
-    for (const setting of schema) {
-      if (existing.has(setting.name) || !setting.name.startsWith(fragment)) continue;
-      add(setting.name, `${setting.name} = `, start, `Setting · ${setting.kind}`, vscode.CompletionItemKind.Property);
-    }
-    return items;
-  }
-
-  return items;
-}
-
-async function tomlLibraryMetadata() {
-  const found = [];
-  const add = (name, version) => {
-    if (name && !found.some(item => item.name === name)) found.push({ name, version: version || '' });
-  };
-  const files = await vscode.workspace.findFiles('**/library.toml', '**/node_modules/**', 1000);
-  for (const uri of files) {
-    try {
-      const open = vscode.workspace.textDocuments.find(document => document.uri.fsPath === uri.fsPath);
-      const text = open ? open.getText() : Buffer.from(await vscode.workspace.fs.readFile(uri)).toString('utf8');
-      const name = /^\s*name\s*=\s*["']([^"']+)["']/m.exec(text)?.[1] || pathNode.basename(pathNode.dirname(uri.fsPath));
-      const version = /^\s*version\s*=\s*["']([^"']+)["']/m.exec(text)?.[1] || '';
-      add(name, version);
-    } catch {}
-  }
-  let globalFolder = process.env.DEFLANG_GLOBAL || pathNode.join(require('os').homedir(), '.def-lang', 'libraries');
-  const settings = pathNode.join(require('os').homedir(), '.def-lang', 'settings.toml');
-  try {
-    const configured = /^\s*global_folder\s*=\s*["']([^"']+)["']/m.exec(fsNode.readFileSync(settings, 'utf8'))?.[1];
-    if (configured) globalFolder = configured.replace(/^~/, require('os').homedir());
-  } catch {}
-  try {
-    for (const name of fsNode.readdirSync(globalFolder)) {
-      const libraryFolder = pathNode.join(globalFolder, name);
-      const versions = fsNode.readdirSync(libraryFolder).sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
-      for (const version of versions) {
-        const manifest = pathNode.join(libraryFolder, version, 'library.toml');
-        if (!fsNode.existsSync(manifest)) continue;
-        const text = fsNode.readFileSync(manifest, 'utf8');
-        add(/^\s*name\s*=\s*["']([^"']+)["']/m.exec(text)?.[1] || name,
-          /^\s*version\s*=\s*["']([^"']+)["']/m.exec(text)?.[1] || version);
-        break;
-      }
-    }
-  } catch {}
-  return found.sort((a, b) => a.name.localeCompare(b.name));
-}
-
-async function tomlSettingsSchema(file) {
-  let folder = pathNode.dirname(file);
-  while (!fsNode.existsSync(pathNode.join(folder, 'main.def'))) {
-    const parent = pathNode.dirname(folder);
-    if (parent === folder) return [];
-    folder = parent;
-  }
-  const files = await vscode.workspace.findFiles('**/*.def', '**/node_modules/**', 1000);
-  const settingsName = pathNode.basename(file);
-  const found = new Map();
-  for (const uri of files) {
-    if (!uri.fsPath.startsWith(folder + pathNode.sep)) continue;
-    try {
-      const open = vscode.workspace.textDocuments.find(document => document.uri.fsPath === uri.fsPath);
-      const text = open ? open.getText() : Buffer.from(await vscode.workspace.fs.readFile(uri)).toString('utf8');
-      if (!text.includes(`settingsfile is "${settingsName}"`) && !text.includes(`settingsfile is '${settingsName}'`)) continue;
-      for (const match of text.matchAll(/put\s+["']([^"']+)["']\s+in\s+kinds\s+at\s+["']([^"']+)["']/g)) {
-        found.set(match[2], { name: match[2], kind: match[1] });
-      }
-    } catch {}
-  }
-  return [...found.values()];
-}
-
 // A definition in a hover: its description, its examples (input → result), only its
 // def line(s) (the body is a Ctrl+click away), and a link to it.
 // A definition where it is used: its phrase, what it does, how the line groups, and where it is.
@@ -414,54 +245,98 @@ function where(file, line) {
   return `[${name}:${line + 1}](${target})`;
 }
 
-let extensionContext; // for what runs outside activate (installing, updating)
 
 function activate(context) {
   setTimeout(() => watchFlags(context), 0);
-  setTimeout(() => watchErrors(context), 0);
   registerCommands(context);
   serveBodies(context);
-  extensionContext = context;
   log = vscode.window.createOutputChannel('def-lang');
   context.subscriptions.push(log);
-  let interpreterSetupScheduled = false;
-  const prepareInterpreter = document => {
-    if (interpreterSetupScheduled || document.languageId !== 'def-lang') return;
-    interpreterSetupScheduled = true;
+  let compilerCheckScheduled = false;
+  const checkCompiler = document => {
+    if (compilerCheckScheduled || document.languageId !== 'def-lang') return;
+    compilerCheckScheduled = true;
+    setTimeout(() => needCompiler(context), 2000);
     setTimeout(() => startChecks(context), 5000);
-    setTimeout(() => setUp(context), 2000);
   };
-  vscode.workspace.textDocuments.forEach(prepareInterpreter);
-  context.subscriptions.push(vscode.workspace.onDidOpenTextDocument(prepareInterpreter));
-  // the palette's colours for light and dark themes (palette.json, from make_palette.py),
-  // unless a setting gives one colour
-  const palette = require('./palette.json').underline;
-  const line = (setting, part) => {
-    const value = vscode.workspace.getConfiguration('def-lang.underline').get(setting);
+  vscode.workspace.textDocuments.forEach(checkCompiler);
+  context.subscriptions.push(vscode.workspace.onDidOpenTextDocument(checkCompiler));
+  // the colours: settings def-lang.colors.dark.NAME and def-lang.colors.light.NAME, whose
+  // defaults are the palette (palette.json, from make_palette.py)
+  const palette = require('./palette.json');
+  const colourOf = (mode, name) => {
+    const value = vscode.workspace.getConfiguration('def-lang.colors').get(`${mode}.${name}`);
+    return value || palette.colors[mode][name];
+  };
+  const line = part => {
+    const name = part === 'word' ? 'underlineWord' : 'underlineArgument';
     // a theme colour id like charts.yellow is the CSS variable --vscode-charts-yellow
     const css = colour => colour.startsWith('#') ? colour : `var(--vscode-${colour.replace(/\./g, '-')})`;
     const style = colour => part === 'word'
-      ? { borderStyle: 'none none solid none', borderWidth: '0 0 1px 0', borderColor: colour }
+      ? { borderStyle: 'none none solid none', borderWidth: '0 0 1px 0', borderColor: css(colour) }
       // arguments: 4px dashes with 5px gaps. VS Code has no option for dash spacing, so the
       // dashes are a background drawn through textDecoration (works, but isn't an official API)
-      : { textDecoration: `none; background-image: linear-gradient(to right, ${colour} 4px, transparent 4px); `
+      : { textDecoration: `none; background-image: linear-gradient(to right, ${css(colour)} 4px, transparent 4px); `
           + 'background-size: 9px 1px; background-repeat: repeat-x; background-position: left bottom' };
-    if (value) return vscode.window.createTextEditorDecorationType(style(css(value)));
     return vscode.window.createTextEditorDecorationType({
-      light: style(palette[part].light), dark: style(palette[part].dark),
+      light: style(colourOf('light', name)), dark: style(colourOf('dark', name)),
     });
+  };
+  // the syntax colours go into editor.tokenColorCustomizations (user settings). Without any
+  // changed colour nothing is written and the extension's defaults apply; the rules of other
+  // languages that the user wrote are kept
+  const applyColours = async () => {
+    const ours = new Set(palette.scopes.map(([scopes]) => JSON.stringify(scopes)));
+    const rulesFor = mode => palette.scopes.map(([scopes, name, style]) => ({
+      scope: scopes, settings: style ? { foreground: colourOf(mode, name), fontStyle: style } : { foreground: colourOf(mode, name) },
+    }));
+    const changed = ['dark', 'light'].some(mode => Object.keys(palette.colors[mode])
+      .some(name => colourOf(mode, name) !== palette.colors[mode][name]));
+    const editor = vscode.workspace.getConfiguration('editor');
+    const current = JSON.parse(JSON.stringify(editor.inspect('tokenColorCustomizations').globalValue || {}));
+    const others = list => (list || []).filter(rule => !ours.has(JSON.stringify(rule.scope)));
+    const semantic = JSON.parse(JSON.stringify(editor.inspect('semanticTokenColorCustomizations').globalValue || {}));
+    const light = '[*Light*]';
+    for (const [holder, mode] of [[semantic, 'dark'], [semantic[light] = semantic[light] || {}, 'light']]) {
+      holder.rules = holder.rules || {};
+      for (const [key, name] of [['function:def-lang', 'phrase'], ['variable:def-lang', 'variable']]) {
+        if (changed) holder.rules[key] = colourOf(mode, name); else delete holder.rules[key];
+      }
+    }
+    current.textMateRules = others(current.textMateRules);
+    current[light] = current[light] || {};
+    current[light].textMateRules = others(current[light].textMateRules);
+    if (changed) {
+      current.textMateRules.push(...rulesFor('dark'));
+      current[light].textMateRules.push(...rulesFor('light'));
+    }
+    // drop what became empty, so the settings file stays clean
+    const tidy = value => {
+      for (const key of Object.keys(value)) {
+        const v = value[key];
+        if (Array.isArray(v) ? !v.length : v && typeof v === 'object' ? (tidy(v), !Object.keys(v).length) : false) delete value[key];
+      }
+      return value;
+    };
+    const same = (a, b) => JSON.stringify(a || {}) === JSON.stringify(b || {});
+    const before = editor.inspect('tokenColorCustomizations').globalValue;
+    const beforeSemantic = editor.inspect('semanticTokenColorCustomizations').globalValue;
+    const t = tidy(current), m = tidy(semantic);
+    if (!same(before, t)) await editor.update('tokenColorCustomizations', Object.keys(t).length ? t : undefined, vscode.ConfigurationTarget.Global);
+    if (!same(beforeSemantic, m)) await editor.update('semanticTokenColorCustomizations', Object.keys(m).length ? m : undefined, vscode.ConfigurationTarget.Global);
   };
   const makeLines = () => {
     clearUnderline();
     if (underline) underline.dispose();
     if (dotted) dotted.dispose();
-    underline = line('wordColor', 'word');
-    dotted = line('argumentColor', 'argument');
+    underline = line('word');
+    dotted = line('argument');
   };
   makeLines();
   context.subscriptions.push(vscode.workspace.onDidChangeConfiguration(event => {
-    if (event.affectsConfiguration('def-lang.underline')) makeLines();
+    if (event.affectsConfiguration('def-lang.colors')) { makeLines(); applyColours().catch(error => log.appendLine(`colours: ${error.message}`)); }
   }));
+  applyColours().catch(error => log.appendLine(`colours: ${error.message}`));
   context.subscriptions.push({ dispose: () => { underline.dispose(); dotted.dispose(); } });
   context.subscriptions.push(
     vscode.window.onDidChangeTextEditorSelection(clearUnderline),
@@ -471,10 +346,6 @@ function activate(context) {
   );
   log.appendLine(`def-lang ${context.extension.packageJSON.version} started: Ctrl+click and hover are on`);
   const selector = { language: 'def-lang' };
-  context.subscriptions.push(vscode.languages.registerCompletionItemProvider({ language: 'toml' }, {
-    provideCompletionItems: logged('TOML IntelliSense', (document, position) => tomlCompletions(document, position)),
-  }, '=', '{', ',', '"', '#', ' '));
-  // .def files, and the {{ ... }} parts of HTML templates
   const withTemplates = [selector, { language: 'html' }];
   const watcher = vscode.workspace.createFileSystemWatcher('**/*.def');
   const recolour = new vscode.EventEmitter();
@@ -586,9 +457,10 @@ function activate(context) {
       if (found.html) {
         // a def (a script, a view, a language, a {name} that is a def) is shown with its
         // description; a variable or an api line is shown as that line
-        const isDef = target => ['puts in', 'the view', 'is the def', 'the language'].includes(target.label);
+        const isDef = target => ['puts in', 'the view', 'is the def', 'the language', 'comes from'].includes(target.label);
         const intro = {
-          field: `**${found.html.value}** is filled in from the api's answer, as text.`,
+          field: found.targets.length ? `**{${found.html.value}}** in the page:`
+            : `**{${found.html.value}}** is not filled in anywhere: nothing replaces it (\`with "{${found.html.value}}" replaced by ...\`), and no \`put ... at "${found.html.value}"\` sends it.`,
           api: `The api at **${found.html.value}**:`,
           def: `This element's content is the result of **${found.html.value}**:`,
         }[found.html.kind];
@@ -759,397 +631,86 @@ function watchFlags(context) {
   vscode.workspace.textDocuments.forEach(check);
 }
 
-// Errors from the interpreter itself (`def-lang check`), which reads a program without
-// running it: unknown names, files it can't find, Python syntax errors, ... An open
-// file is checked as part of its program (its package's main.def), with its text as it
-// is now, saved or not; a file its program doesn't use is checked on its own.
-function watchErrors(context) {
-  const diagnostics = vscode.languages.createDiagnosticCollection('def-lang errors');
-  context.subscriptions.push(diagnostics);
-  const timers = new Map();
-  const latest = new Map(); // file -> number of its newest check, so an old answer is dropped
-  const run = (target, file, text) => new Promise(resolve => {
-    const env = interpreterEnv();
-    const child = childProcess.execFile(pythonCommand(), ['-m', 'deflang', 'check', target, '--json', '--text', file],
-      { env, cwd: lib.programFolder(file), timeout: 10000, maxBuffer: 10 * 1024 * 1024 }, (error, stdout) => {
-        try { resolve(JSON.parse(stdout)); } catch {
-          log.appendLine(`check ${target} gave no answer${error ? ': ' + error.message : ''}`);
-          resolve(null);
-        }
-      });
-    child.stdin.end(text);
-  });
-  const check = logged('errors', async document => {
-    if (document.languageId !== 'def-lang' || document.uri.scheme !== 'file') return;
-    const file = document.uri.fsPath;
-    // the old interpreter's check does not know the C compiler's words (ccode, cshared, kernel)
-    if (!belongsToOldInterpreter(file)) { diagnostics.delete(document.uri); return; }
-    const number = (latest.get(file) || 0) + 1;
-    latest.set(file, number);
-    // a file of a package is part of its program; a library's own files have no main.def
-    const home = lib.packageFolder(file);
-    const main = home ? pathNode.join(home, 'main.def') : null;
-    let answer = await run(main && main !== file ? main : file, file, document.getText());
-    if (answer && !answer.read.includes(file)) answer = await run(file, file, document.getText());
-    if (!answer || latest.get(file) !== number) return;
-    const byFile = new Map(answer.read.map(f => [f, []]));
-    byFile.set(file, byFile.get(file) || []);
-    for (const problem of answer.problems) {
-      if (!byFile.has(problem.file)) byFile.set(problem.file, []);
-      byFile.get(problem.file).push(problem);
-    }
-    for (const [f, problems] of byFile) {
-      // only files open in the editor: the others' errors show when they are opened
-      const open = vscode.workspace.textDocuments.find(d => d.uri.fsPath === f);
-      if (!open) continue;
-      diagnostics.set(open.uri, problems.map(problem => {
-        const n = Math.min(problem.line - 1, open.lineCount - 1);
-        const text = open.lineAt(n).text;
-        const range = new vscode.Range(n, text.length - text.trimStart().length, n, text.length);
-        const error = new vscode.Diagnostic(range, problem.message, vscode.DiagnosticSeverity.Error);
-        error.source = 'def-lang';
-        return error;
-      }));
-    }
-  });
-  const later = document => {
-    clearTimeout(timers.get(document.uri.toString()));
-    timers.set(document.uri.toString(), setTimeout(() => check(document), 500));
-  };
-  context.subscriptions.push(
-    vscode.workspace.onDidOpenTextDocument(check),
-    vscode.workspace.onDidSaveTextDocument(check),
-    vscode.workspace.onDidChangeTextDocument(event => later(event.document)),
-    vscode.workspace.onDidCloseTextDocument(document => diagnostics.delete(document.uri)),
-  );
-  vscode.workspace.textDocuments.forEach(check);
-}
-
-// ---- running programs and installing libraries, with your own def-lang interpreter
-// (the folder that holds deflang: setting def-lang.folder) and your own Python
+// ---- running programs and managing an app's packages, with your deflang compiler
 
 const childProcess = require('child_process');
 const fsNode = require('fs');
 const pathNode = require('path');
 
-function pythonCommand() {
-  const setting = vscode.workspace.getConfiguration('def-lang').inspect('python');
-  const chosen = setting.workspaceFolderValue ?? setting.workspaceValue ?? setting.globalValue;
-  if (chosen) return chosen;
-  // left at its default (python3): the alias's Python, else python3 (python on Windows)
-  return (fromAlias() || {}).python || (process.platform === 'win32' ? 'python' : 'python3');
-}
-
-// The `def-lang` alias of your shell, as the def-lang guide sets it up:
-//   alias def-lang='PYTHONPATH=FOLDER python3 -m deflang'
-// gives { folder, python }. The shell is asked once (it reads ~/.bashrc or ~/.zshrc);
-// a change to the alias counts after "Reload Window". null: no alias.
-let aliasFound;
-function fromAlias() {
-  if (aliasFound !== undefined) return aliasFound;
-  aliasFound = null;
-  if (process.platform === 'win32') return null;
-  const shell = process.env.SHELL || '/bin/bash';
-  const asked = childProcess.spawnSync(shell, ['-ic', 'alias def-lang'], { encoding: 'utf8', timeout: 2000 });
-  // bash prints  alias def-lang='...';  zsh prints  def-lang='...'
-  const m = /def-lang=(['"])([\s\S]*?)\1\s*$/m.exec(asked.stdout || '');
-  if (!m) return null;
-  const words = m[2].replace(/'\\''/g, "'");
-  const folder = /PYTHONPATH=(?:"([^"]*)"|'([^']*)'|(\S+))/.exec(words);
-  const python = /(?:^|\s)(\S*python[\d.]*)\s+-m\s+deflang\b/.exec(words);
-  aliasFound = { folder: folder ? expandPath(folder[1] ?? folder[2] ?? folder[3]) : '', python: python ? python[1] : '' };
-  log.appendLine(`the def-lang alias: folder ${aliasFound.folder || '(none)'}, python ${aliasFound.python || '(none)'}`);
-  return aliasFound;
-}
-
-// ~, $HOME, ${HOME} and other $VARIABLES in a path, the way the shell would read them.
-function expandPath(text) {
-  const home = require('os').homedir();
-  return text.replace(/^~(?=$|[\/])/, home)
-    .replace(/\$\{(\w+)\}|\$(\w+)/g, (all, a, b) => (a || b) === 'HOME' ? home : (process.env[a || b] ?? all));
-}
-
-// The folder that holds deflang: the def-lang.folder setting, else the folder of the
-// `def-lang` alias; empty: deflang is installed (pip, pipx).
-function deflangFolder() {
-  const chosen = vscode.workspace.getConfiguration('def-lang').get('folder') || '';
-  if (chosen) return expandPath(chosen);
-  return (fromAlias() || {}).folder || '';
-}
-
-// The environment that runs `python -m deflang`: that folder on PYTHONPATH.
-function interpreterEnv() {
-  const separator = process.platform === 'win32' ? ';' : ':';
-  return { ...process.env, PYTHONPATH: [deflangFolder(), process.env.PYTHONPATH].filter(Boolean).join(separator) };
-}
-
-// Whether that Python can run def-lang (3.11 or newer, and deflang found); says what to do if not.
-function pythonIsReady() {
-  const python = pythonCommand();
-  const found = childProcess.spawnSync(python, ['-c', 'import sys; print(sys.version_info >= (3, 11))'], { encoding: 'utf8' });
-  if (found.error || found.status !== 0) {
-    vscode.window.showErrorMessage(`def-lang needs Python 3.11 or newer, and "${python}" wasn't found. Install it from python.org, or set "def-lang.python" to the Python you have.`);
-    return false;
-  }
-  if (found.stdout.trim() !== 'True') {
-    vscode.window.showErrorMessage(`def-lang needs Python 3.11 or newer; "${python}" is older. Set "def-lang.python" to a newer one.`);
-    return false;
-  }
-  const deflang = childProcess.spawnSync(python, ['-c', 'import deflang'], { encoding: 'utf8', env: interpreterEnv() });
-  if (deflang.status !== 0) {
-    const folder = deflangFolder();
-    const install = 'Install', choose = 'I have it: choose its folder…', setting = 'Open setting';
-    vscode.window.showErrorMessage(folder
-      ? `The def-lang interpreter isn't in ${folder}.`
-      : 'The def-lang interpreter isn\'t installed.', install, choose, setting).then(choice => {
-      if (choice === install) vscode.commands.executeCommand('def-lang.installInterpreter');
-      else if (choice === choose) chooseInterpreterFolder();
-      else if (choice === setting) vscode.commands.executeCommand('workbench.action.openSettings', 'def-lang.folder');
-    });
-    return false;
-  }
-  return true;
-}
-
-// ---- installing the interpreter: git clone (or GitHub's zip, without git), then
-// def-lang.folder, and if you want the `def-lang` alias in your shell's startup file
-
-const DEFLANG_REPO = 'https://github.com/Pedram-A-Keyvani/deflang.git';
-const DEFLANG_ZIP = 'https://github.com/Pedram-A-Keyvani/deflang/archive/refs/heads/main.zip';
-
-// Python that puts GitHub's zip of deflang at sys.argv[1] (FOLDER/deflang), replacing what is there.
-const UNZIP = [
-  'import io, shutil, sys, urllib.request, zipfile, pathlib',
-  'target = pathlib.Path(sys.argv[1])',
-  'data = urllib.request.urlopen(sys.argv[2], timeout=60).read()',
-  'new = target.with_name(target.name + ".new")',
-  'shutil.rmtree(new, ignore_errors=True)',
-  'zipfile.ZipFile(io.BytesIO(data)).extractall(new)',
-  'inner = next(new.iterdir())',
-  'shutil.rmtree(target, ignore_errors=True)',
-  'inner.rename(target)',
-  'shutil.rmtree(new)',
-].join('\n');
-
-function runQuietly(command, args, options = {}) {
-  return new Promise((resolve, reject) => {
-    childProcess.execFile(command, args, { timeout: 120000, ...options }, (error, stdout, stderr) =>
-      error ? reject(new Error((stderr || error.message).trim().split('\n').pop())) : resolve(stdout));
-  });
-}
-
-const hasGit = () => !childProcess.spawnSync('git', ['--version']).error;
-
-// `I have it`: the user picks their deflang folder; def-lang.folder becomes the folder that holds it.
-async function chooseInterpreterFolder() {
-  const picked = await vscode.window.showOpenDialog({ canSelectFolders: true, canSelectFiles: false, openLabel: 'This is the deflang folder' });
-  if (!picked || !picked.length) return;
-  const deflang = picked[0].fsPath;
-  if (!fsNode.existsSync(pathNode.join(deflang, '__main__.py')) || pathNode.basename(deflang) !== 'deflang') {
-    return vscode.window.showErrorMessage(`${deflang} isn't the def-lang interpreter: pick the folder named deflang (with __main__.py in it).`);
-  }
-  await finishSetUp(pathNode.dirname(deflang), true);
-}
-
-async function installInterpreter() {
-  // Python first: def-lang needs 3.11 or newer, and the zip download needs it too
-  const python = pythonCommand();
-  const version = childProcess.spawnSync(python, ['-c', 'import sys; print(sys.version_info >= (3, 11))'], { encoding: 'utf8' });
-  if (version.error || version.stdout.trim() !== 'True') {
-    return vscode.window.showErrorMessage(`def-lang needs Python 3.11 or newer, and "${python}" isn't. Install it from python.org, or set "def-lang.python".`);
-  }
-  const home = require('os').homedir();
-  let folder = deflangFolder();
-  const present = folder && fsNode.existsSync(pathNode.join(folder, 'deflang', '__main__.py'));
-  if (!present) {
-    const where = await vscode.window.showQuickPick([
-      { label: '~/.def-lang', description: 'next to the global libraries (recommended)', folder: pathNode.join(home, '.def-lang') },
-      { label: 'Choose a folder…', folder: null },
-    ], { placeHolder: 'Install the def-lang interpreter in FOLDER/deflang' });
-    if (!where) return;
-    folder = where.folder;
-    if (!folder) {
-      const picked = await vscode.window.showOpenDialog({ canSelectFolders: true, canSelectFiles: false, openLabel: 'Install deflang in here' });
-      if (!picked || !picked.length) return;
-      folder = picked[0].fsPath;
-    }
-  }
-  const target = pathNode.join(folder, 'deflang');
-  // one that is there already, installed by the extension: updated like at every start
-  if (present && installedInterpreter(extensionContext) === target) return updateInterpreter(extensionContext, false);
-  try {
-    await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: present ? 'Updating def-lang' : 'Installing def-lang' }, async () => {
-      fsNode.mkdirSync(folder, { recursive: true });
-      if (present && fsNode.existsSync(pathNode.join(target, '.git')) && hasGit()) {
-        await runQuietly('git', ['-C', target, 'pull', '--ff-only', '--quiet']);
-      } else if (!present && hasGit()) {
-        await runQuietly('git', ['clone', '--quiet', DEFLANG_REPO, target]);
-      } else {
-        const commit = await latestCommit().catch(() => null);
-        await runQuietly(python, ['-c', UNZIP, target, DEFLANG_ZIP]);
-        if (commit) extensionContext.globalState.update('def-lang.installedCommit', commit);
-      }
-      if (!present) extensionContext.globalState.update('def-lang.installedInterpreter', target);
-      const env = { ...process.env, PYTHONPATH: [folder, process.env.PYTHONPATH].filter(Boolean).join(process.platform === 'win32' ? ';' : ':') };
-      await runQuietly(python, ['-c', 'import deflang.execute'], { env });
-    });
-  } catch (error) {
-    return vscode.window.showErrorMessage(`def-lang wasn't ${present ? 'updated' : 'installed'}: ${error.message}`);
-  }
-  if (present) return vscode.window.showInformationMessage(`def-lang is updated in ${target}.`);
-  await finishSetUp(folder, true);
-}
-
-// Setting up, at the first start and whenever the interpreter isn't found: find it (the
-// setting, the alias, or an installed deflang); if it's found in a folder, fill in
-// def-lang.folder and add the `def-lang` alias to the shell's startup file, without asking.
-// If it isn't found, say so once, with Install and "I have it".
-async function setUp(context) {
-  const python = pythonCommand();
-  const works = folder => childProcess.spawnSync(python, ['-c', 'import deflang'],
-    { env: { ...process.env, PYTHONPATH: [folder, process.env.PYTHONPATH].filter(Boolean).join(process.platform === 'win32' ? ';' : ':') } }).status === 0;
-  const folder = deflangFolder();
-  if (folder && works(folder)) return finishSetUp(folder, false);
-  if (!folder && works('')) return; // installed with pip or pipx: nothing to fill in
-  const version = context.extension.packageJSON.version;
-  if (!shouldAskSetUp(context.globalState.get('def-lang.dontAskSetUp'), version)) return;
-  const install = 'Install', choose = 'I have it: choose its folder…', never = "Don't ask again";
-  const choice = await vscode.window.showInformationMessage('def-lang: to run programs and check them, the extension needs the def-lang interpreter.', install, choose, 'Not now', never);
-  if (choice === install) vscode.commands.executeCommand('def-lang.installInterpreter');
-  else if (choice === choose) chooseInterpreterFolder();
-  else if (choice === never) context.globalState.update('def-lang.dontAskSetUp', version);
-}
-
-// Whether to ask for the interpreter at this start: always, unless "Don't ask again" was
-// chosen with this very version (a new version, from an update or a reinstall, asks again).
-function shouldAskSetUp(dontAskVersion, version) {
-  return dontAskVersion !== version;
-}
-
-// The interpreter is in FOLDER/deflang: def-lang.folder says so (if it's empty), and
-// the `def-lang` alias is added if there is none. One message for what changed.
-async function finishSetUp(folder, announce) {
-  const home = require('os').homedir();
-  const done = [];
-  const config = vscode.workspace.getConfiguration('def-lang');
-  const shown = folder.startsWith(home + pathNode.sep) ? '~' + folder.slice(home.length) : folder;
-  if (announce || !config.get('folder')) {
-    if (config.get('folder') !== shown) {
-      await config.update('folder', shown, vscode.ConfigurationTarget.Global);
-      done.push(`the interpreter in ${shown}/deflang`);
-    }
-  }
-  const rc = addAlias(folder, pythonCommand());
-  if (rc) done.push(`the def-lang command added to ${rc} (open a new terminal to use it)`);
-  aliasFound = undefined;
-  if (done.length || announce) vscode.window.showInformationMessage('def-lang is set up: ' + (done.join('; ') || `the interpreter in ${shown}/deflang`) + '.');
-}
-
-// Adds `alias def-lang='PYTHONPATH=FOLDER python3 -m deflang'` to the shell's startup file,
-// so `def-lang` works in the terminal too, unless a def-lang alias is there already.
-// The file's name (like ~/.bashrc), or null when nothing was added.
-function addAlias(folder, python) {
-  if (process.platform === 'win32') return null;
-  const home = require('os').homedir();
-  const rc = pathNode.join(home, (process.env.SHELL || '').endsWith('zsh') ? '.zshrc' : '.bashrc');
-  let text = '';
-  try { text = fsNode.readFileSync(rc, 'utf8'); } catch {}
-  if (/^\s*alias\s+def-lang=/m.test(text)) return null;
-  const where = folder.startsWith(home + pathNode.sep) ? '$HOME' + folder.slice(home.length) : folder;
-  fsNode.appendFileSync(rc, `${text.endsWith('\n') || !text ? '' : '\n'}\n# def-lang (added by the def-lang extension for VS Code)\nalias def-lang='PYTHONPATH=${where} ${python} -m deflang'\n`);
-  return '~' + rc.slice(home.length);
-}
-
 const quote = text => '"' + text.replace(/(["\\$`])/g, '\\$1') + '"';
 
-// The deflang compiler written in C: the def-lang.deflang setting, else the one on PATH.
-function deflangCommand() {
-  const setting = (vscode.workspace.getConfiguration('def-lang').get('deflang') || '').trim();
-  return setting ? quote(setting) : 'deflang';
+// The compiler: the def-lang.deflang setting, else the one built beside the file (deflang-c, for
+// working on it), else the one on the PATH.
+function deflangCommand(file) {
+  const found = lib.compilerFor(file || currentFile(), (vscode.workspace.getConfiguration('def-lang').get('deflang') || '').trim());
+  return found ? quote(found) : 'deflang';
 }
-// A program of the old interpreter keeps a libraries.toml beside its main.def.
-const usesOldInterpreter = folder => fsNode.existsSync(pathNode.join(folder, 'libraries.toml'));
-// Whether a file belongs to a program or library of the old interpreter: the nearest folder
-// above it with a main.def, libraries.toml or library.toml says so by having a libraries.toml
-// or library.toml. A file with none of these (the C compiler's) is not for the old interpreter.
-function belongsToOldInterpreter(file) {
-  for (let d = pathNode.dirname(file); ; d = pathNode.dirname(d)) {
-    const has = name => fsNode.existsSync(pathNode.join(d, name));
-    if (has('libraries.toml') || has('library.toml')) return true;
-    if (has('main.def') || pathNode.dirname(d) === d) return false;
-  }
-}
-
-// A terminal that runs your def-lang interpreter; one per name, a new run replaces it.
-function terminal(context, name, cwd) {
-  for (const old of vscode.window.terminals) if (old.name === name) old.dispose();
-  const made = vscode.window.createTerminal({ name, cwd, env: { PYTHONPATH: interpreterEnv().PYTHONPATH } });
-  made.show();
-  return made;
-}
-
-// The program of the open file, or the first workspace folder.
-function currentProgram() {
+const currentFile = () => {
   const editor = vscode.window.activeTextEditor;
-  if (editor && editor.document.uri.scheme === 'file') return lib.programFolder(editor.document.uri.fsPath);
-  const folder = vscode.workspace.workspaceFolders && vscode.workspace.workspaceFolders[0];
-  return folder ? folder.uri.fsPath : null;
+  return editor && editor.document.uri.scheme === 'file' ? editor.document.uri.fsPath : pathNode.join(require('os').homedir(), 'x.def');
+};
+
+// Whether the compiler can be run; at the first .def file of a start, once, says how to get it.
+async function needCompiler(context) {
+  const found = lib.compilerFor(currentFile(), (vscode.workspace.getConfiguration('def-lang').get('deflang') || '').trim());
+  if (found) return;
+  const version = context.extension.packageJSON.version;
+  if (context.globalState.get('def-lang.dontAskSetUp') === version) return;
+  const how = 'How to install it', choose = 'I have it: choose the file…', never = "Don't ask again";
+  const choice = await vscode.window.showInformationMessage('def-lang: to run programs and read them the way the compiler does, the extension needs the deflang compiler.', how, choose, 'Not now', never);
+  if (choice === how) vscode.env.openExternal(vscode.Uri.parse('https://github.com/Pedram-A-Keyvani/deflang-c#install'));
+  else if (choice === choose) {
+    const picked = await vscode.window.showOpenDialog({ canSelectFiles: true, canSelectFolders: false, openLabel: 'This is deflang' });
+    if (picked && picked.length) await vscode.workspace.getConfiguration('def-lang').update('deflang', picked[0].fsPath, vscode.ConfigurationTarget.Global);
+  } else if (choice === never) context.globalState.update('def-lang.dontAskSetUp', version);
 }
 
 function registerCommands(context) {
+  const fileOf = uri => (uri && uri.fsPath) || (vscode.window.activeTextEditor && vscode.window.activeTextEditor.document.uri.fsPath);
   context.subscriptions.push(vscode.commands.registerCommand('def-lang.run', logged('run', async uri => {
-    const file = (uri && uri.fsPath) || (vscode.window.activeTextEditor && vscode.window.activeTextEditor.document.uri.fsPath);
+    const file = fileOf(uri);
     if (!file || !file.endsWith('.def')) return vscode.window.showInformationMessage('Open a .def file to run it.');
     const document = vscode.workspace.textDocuments.find(d => d.uri.fsPath === file);
     if (document && document.isDirty) await document.save();
-    // a file of a package runs the package (its main.def); a library's file isn't a program
-    const home = lib.packageFolder(file);
-    const target = home && !fsNode.existsSync(pathNode.join(home, 'library.toml')) ? home : file;
-    const folder = lib.programFolder(file);
-    if (folder && usesOldInterpreter(folder)) {
-      if (!pythonIsReady()) return;
-      return terminal(context, 'def-lang: ' + pathNode.basename(target), folder)
-        .sendText(`${pythonCommand()} -m deflang run ${quote(target)}`);
-    }
-    terminal(context, 'def-lang: ' + pathNode.basename(target), folder)
-      .sendText(`${deflangCommand()} run ${quote(target)}`);
+    // a file of an app runs the app (its main.def); a library's file is not a program
+    const folder = lib.appFolder(file);
+    const target = fsNode.existsSync(pathNode.join(folder, 'main.def')) ? folder : file;
+    terminal(context, 'def-lang: ' + pathNode.basename(target), folder).sendText(`${deflangCommand(file)} run ${quote(target)}`);
   })));
-
   context.subscriptions.push(vscode.commands.registerCommand('def-lang.checkForUpdates', logged('check for updates', () => checkForUpdates(context, true))));
-  context.subscriptions.push(vscode.commands.registerCommand('def-lang.installInterpreter', logged('install interpreter', installInterpreter)));
-  context.subscriptions.push(vscode.commands.registerCommand('def-lang.console', logged('console', async () => {
-    if (!pythonIsReady()) return;
-    terminal(context, 'def-lang console', currentProgram() || undefined).sendText(`${pythonCommand()} -m deflang`);
-  })));
 
-  context.subscriptions.push(vscode.commands.registerCommand('def-lang.installLibrary', logged('install', async () => {
-    const program = currentProgram();
-    if (!program) return vscode.window.showInformationMessage('Open a program folder first.');
-    const from = await vscode.window.showQuickPick([
-      { label: 'From a git repository…', description: 'URL#folder, like https://example.com/libs.git#web', kind: 'git' },
-      { label: 'A local library…', description: 'a folder of this project (with a library.toml), used where it is', kind: 'folder' },
-    ], { placeHolder: `Install a library into ${program}` });
-    if (!from) return;
-    let source;
-    let flag = '';
-    if (from.kind === 'folder') {
-      const picked = await vscode.window.showOpenDialog({ canSelectFolders: true, canSelectFiles: false, defaultUri: vscode.Uri.file(program), openLabel: 'Use this library' });
-      if (!picked || !picked.length) return;
-      source = picked[0].fsPath;
-      flag = ' --link'; // a local library is never copied
-    } else {
-      source = await vscode.window.showInputBox({ prompt: 'Git URL of the library, with #folder if it is in one', placeHolder: 'https://example.com/libs.git#web' });
-      if (!source) return;
-      const where = await vscode.window.showQuickPick([
-        { label: 'Into this project', description: 'a copy in libraries/ (git leaves it out)', flag: '' },
-        { label: 'Global', description: 'one copy for every program, by version', flag: ' --global' },
-      ]);
-      if (!where) return;
-      flag = where.flag;
+  // an app's packages: the commands of the compiler, in a terminal where their answers show
+  const appOfFile = () => {
+    const file = fileOf();
+    return file && file.endsWith('.def') ? lib.appFolder(file) : null;
+  };
+  context.subscriptions.push(vscode.commands.registerCommand('def-lang.newApp', logged('new app', async () => {
+    const parent = await vscode.window.showOpenDialog({ canSelectFolders: true, canSelectFiles: false, openLabel: 'Make the app in here' });
+    if (!parent || !parent.length) return;
+    const name = await vscode.window.showInputBox({ prompt: 'The name of the app', placeHolder: 'my-app', validateInput: v => /^[A-Za-z0-9][\w.-]*$/.test(v) ? null : 'letters, digits, - _ and .' });
+    if (!name) return;
+    terminal(context, 'def-lang new', parent[0].fsPath).sendText(`${deflangCommand()} new ${quote(name)}`);
+  })));
+  context.subscriptions.push(vscode.commands.registerCommand('def-lang.addPackage', logged('add package', async () => {
+    const app = appOfFile();
+    if (!app) return vscode.window.showInformationMessage('Open a .def file of the app first.');
+    const what = await vscode.window.showInputBox({ prompt: `Add a package to ${pathNode.basename(app)}: its address, and @VERSION for another than the newest`, placeHolder: 'github.com/someone/shapes@v1.2.0' });
+    if (!what) return;
+    terminal(context, 'def-lang add', app).sendText(`${deflangCommand()} add ${quote(app)} ${quote(what)}`);
+  })));
+  context.subscriptions.push(vscode.commands.registerCommand('def-lang.resetColors', logged('reset colors', async () => {
+    const config = vscode.workspace.getConfiguration('def-lang.colors');
+    for (const mode of ['dark', 'light']) {
+      for (const name of Object.keys(palette.colors[mode])) {
+        await config.update(`${mode}.${name}`, undefined, vscode.ConfigurationTarget.Global);
+      }
     }
-    if (!pythonIsReady()) return;
-    terminal(context, 'def-lang install', program)
-      .sendText(`${pythonCommand()} -m deflang install ${quote(source)}${flag} --into ${quote(program)}`);
+    vscode.window.showInformationMessage('def-lang: the colors are back to the defaults.');
+  })));
+  context.subscriptions.push(vscode.commands.registerCommand('def-lang.installPackages', logged('install packages', async () => {
+    const app = appOfFile();
+    if (!app) return vscode.window.showInformationMessage('Open a .def file of the app first.');
+    terminal(context, 'def-lang install', app).sendText(`${deflangCommand()} install ${quote(app)}`);
   })));
 }
 
@@ -1193,7 +754,7 @@ function isNewer(a, b) {
   return false;
 }
 
-// At start: the interpreter and the extension are checked once a day, and at once after
+// At start: the extension is checked once a day, and at once after
 // the extension was installed or updated (a version that hasn't run here before).
 async function startChecks(context) {
   const mine = context.extension.packageJSON.version;
@@ -1202,7 +763,6 @@ async function startChecks(context) {
   if (!vscode.workspace.getConfiguration('def-lang').get('checkForUpdates', true)) return;
   if (!newHere && Date.now() - context.globalState.get('def-lang.lastUpdateCheck', 0) < DAY) return;
   context.globalState.update('def-lang.lastUpdateCheck', Date.now());
-  await updateInterpreter(context, true);
   await checkForUpdates(context, false);
 }
 
@@ -1327,60 +887,5 @@ async function embeddedCompletions(document, position, language, trigger) {
     return list ? list.items : [];
   } finally {
     done();
-  }
-}
-
-// ---- keeping the interpreter the extension installed up to date (never one you set up
-// yourself, like a working copy of deflang)
-
-const COMMITS = 'https://api.github.com/repos/Pedram-A-Keyvani/deflang/commits/main';
-
-async function latestCommit() {
-  return JSON.parse((await download(COMMITS)).toString('utf8')).sha.slice(0, 7);
-}
-
-// The deflang folder the extension installed: as it remembers it, or ~/.def-lang/deflang
-// (where earlier versions installed it, before they remembered); null if none.
-function installedInterpreter(context) {
-  const remembered = context.globalState.get('def-lang.installedInterpreter');
-  const earlier = pathNode.join(require('os').homedir(), '.def-lang', 'deflang');
-  const target = remembered || earlier;
-  return fsNode.existsSync(pathNode.join(target, '__main__.py')) ? target : null;
-}
-
-// Brings the extension's interpreter up to date: a git clone fast-forwards to GitHub's, a
-// zip install is downloaded again when GitHub has a newer commit. Only the one in use.
-async function updateInterpreter(context, quiet) {
-  const target = installedInterpreter(context);
-  const folder = deflangFolder();
-  if (!target || !folder || pathNode.resolve(folder) !== pathNode.dirname(target)) {
-    if (!quiet) vscode.window.showInformationMessage('The interpreter in use was set up by you, not installed by the extension: update it yourself (git pull).');
-    return;
-  }
-  const say = text => vscode.window.showInformationMessage(text);
-  try {
-    if (fsNode.existsSync(pathNode.join(target, '.git')) && hasGit()) {
-      const git = (...args) => runQuietly('git', ['-C', target, ...args]).then(out => out.trim());
-      await git('fetch', '--quiet');
-      const [head, upstream] = [await git('rev-parse', '--short', 'HEAD'), await git('rev-parse', '--short', '@{u}')];
-      if (head === upstream) return quiet ? undefined : say(`def-lang's interpreter is up to date (${head}).`);
-      if (await git('status', '--porcelain', '--untracked-files=no')) {
-        return vscode.window.showWarningMessage(`def-lang's interpreter in ${target} has changes of its own, so it isn't updated (${head}; GitHub has ${upstream}).`);
-      }
-      await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: 'Updating def-lang' },
-        () => git('merge', '--ff-only', '--quiet', '@{u}'));
-      say(`def-lang's interpreter is updated: ${head} → ${upstream}.`);
-    } else {
-      const latest = await latestCommit();
-      const mine = context.globalState.get('def-lang.installedCommit');
-      if (mine === latest) return quiet ? undefined : say(`def-lang's interpreter is up to date (${latest}).`);
-      await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: 'Updating def-lang' },
-        () => runQuietly(pythonCommand(), ['-c', UNZIP, target, DEFLANG_ZIP]));
-      context.globalState.update('def-lang.installedCommit', latest);
-      say(`def-lang's interpreter is updated${mine ? `: ${mine} → ${latest}` : ` (${latest})`}.`);
-    }
-  } catch (error) {
-    log.appendLine(`interpreter not updated: ${error.message}`);
-    if (!quiet) vscode.window.showWarningMessage(`def-lang's interpreter wasn't updated: ${error.message}`);
   }
 }

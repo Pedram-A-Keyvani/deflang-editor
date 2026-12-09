@@ -2,7 +2,7 @@
   "name": "def-lang",
   "displayName": "def-lang",
   "description": "The def-lang language: edit .def programs and TOML configuration, with IntelliSense for library and settings files",
-  "version": "0.61.0",
+  "version": "0.64.0",
   "publisher": "def-lang",
   "license": "MIT",
   "engines": {
@@ -24,12 +24,12 @@
   "activationEvents": [
     "onLanguage:def-lang",
     "onLanguage:html",
-    "onLanguage:toml",
     "onCommand:def-lang.run",
-    "onCommand:def-lang.console",
-    "onCommand:def-lang.installLibrary",
-    "onCommand:def-lang.installInterpreter",
-    "onCommand:def-lang.checkForUpdates"
+    "onCommand:def-lang.checkForUpdates",
+    "onCommand:def-lang.newApp",
+    "onCommand:def-lang.addPackage",
+    "onCommand:def-lang.installPackages",
+    "onCommand:def-lang.resetColors"
   ],
   "contributes": {
     "languages": [
@@ -359,48 +359,176 @@
     "configuration": {
       "title": "def-lang",
       "properties": {
-        "def-lang.compiler": {
-          "type": "string",
-          "default": "",
-          "scope": "machine",
-          "description": "The deflang compiler, asked which words a file sees. Empty: deflang-c/deflang beside the file's folder or one above it. It is only run in a trusted workspace."
-        },
-        "def-lang.underline.wordColor": {
-          "type": "string",
-          "default": "",
-          "description": "Colour of the hover underline under a def's fixed words, as #rrggbb (in settings.json, click its colour box to pick one). A theme colour id (like charts.blue) works too. Empty: the palette's steel blue, for light and dark themes.",
-          "format": "color-hex"
-        },
-        "def-lang.underline.argumentColor": {
-          "type": "string",
-          "default": "",
-          "description": "Colour of the hover underline under the parts that fill a def's arguments, as #rrggbb (in settings.json, click its colour box to pick one). A theme colour id (like charts.blue) works too. Empty: the palette's gold dashes, for light and dark themes.",
-          "format": "color-hex"
-        },
         "def-lang.deflang": {
           "type": "string",
           "default": "",
-          "description": "The deflang compiler (the C one, in the deflang-c folder) that runs programs: its full path. Empty: the one on your PATH. Programs of the old interpreter (a folder with libraries.toml) still run with def-lang.python."
-        },
-        "def-lang.python": {
-          "type": "string",
-          "default": "python3",
-          "description": "The Python (3.11 or newer) that runs def-lang programs. Left at python3: the one in your shell's def-lang alias, if it names another (and python on Windows)."
-        },
-        "def-lang.folder": {
-          "type": "string",
-          "default": "",
-          "description": "The folder that holds the def-lang interpreter (its deflang folder), like ~/code for ~/code/deflang. Filled in by the extension when it finds or installs the interpreter. Empty: the folder of your shell's def-lang alias, else an installed deflang (pip, pipx)."
+          "description": "The deflang compiler: its full path. It runs programs and tells the editor how it reads a file (only in a trusted workspace). Empty: the deflang-c/deflang beside the file's folder or one above it (for working on the compiler), else the one on your PATH (`make -C deflang-c install`)."
         },
         "def-lang.checkForUpdates": {
           "type": "boolean",
           "default": true,
-          "description": "Once a day, and after the extension is installed or updated: bring the interpreter the extension installed up to GitHub's, and offer a newer def-lang extension. Only GitHub sees the requests."
+          "description": "Once a day, and after the extension is installed or updated: offer a newer def-lang extension from GitHub. Only GitHub sees the request."
         },
         "def-lang.formatBodies": {
           "type": "boolean",
           "default": true,
           "description": "Format Document also formats each body in another language (HTML, CSS, JavaScript, ...) with VS Code's formatter for it. Off: bodies keep their own layout, only moved to one level under their def."
+        },
+        "def-lang.colors.dark.keyword": {
+          "type": "string",
+          "default": "#88A9D8",
+          "format": "color-hex",
+          "description": "Colour of def, use, means and other words that start or shape a line, in dark themes, as #rrggbb. Clear it to use the default."
+        },
+        "def-lang.colors.dark.word": {
+          "type": "string",
+          "default": "#88A9D8",
+          "format": "color-hex",
+          "description": "Colour of def-lang's own small words inside a line (is, and, of, ...), in dark themes, as #rrggbb. Clear it to use the default."
+        },
+        "def-lang.colors.dark.flag": {
+          "type": "string",
+          "default": "#7A8597",
+          "format": "color-hex",
+          "description": "Colour of flags and modifiers (italic), in dark themes, as #rrggbb. Clear it to use the default."
+        },
+        "def-lang.colors.dark.operator": {
+          "type": "string",
+          "default": "#88A9D8",
+          "format": "color-hex",
+          "description": "Colour of operators, brackets and separators, in dark themes, as #rrggbb. Clear it to use the default."
+        },
+        "def-lang.colors.dark.phrase": {
+          "type": "string",
+          "default": "#DCE1E8",
+          "format": "color-hex",
+          "description": "Colour of def phrases, like count the visit, in dark themes, as #rrggbb. Clear it to use the default."
+        },
+        "def-lang.colors.dark.variable": {
+          "type": "string",
+          "default": "#E8C27A",
+          "format": "color-hex",
+          "description": "Colour of variables (A0 and your own), in dark themes, as #rrggbb. Clear it to use the default."
+        },
+        "def-lang.colors.dark.string": {
+          "type": "string",
+          "default": "#9CCB9B",
+          "format": "color-hex",
+          "description": "Colour of quoted text and library names, in dark themes, as #rrggbb. Clear it to use the default."
+        },
+        "def-lang.colors.dark.number": {
+          "type": "string",
+          "default": "#C79BD6",
+          "format": "color-hex",
+          "description": "Colour of numbers and constant words, in dark themes, as #rrggbb. Clear it to use the default."
+        },
+        "def-lang.colors.dark.comment": {
+          "type": "string",
+          "default": "#6E7787",
+          "format": "color-hex",
+          "description": "Colour of comments, in dark themes, as #rrggbb. Clear it to use the default."
+        },
+        "def-lang.colors.dark.regex": {
+          "type": "string",
+          "default": "#C79BD6",
+          "format": "color-hex",
+          "description": "Colour of regular expressions, in dark themes, as #rrggbb. Clear it to use the default."
+        },
+        "def-lang.colors.dark.error": {
+          "type": "string",
+          "default": "#E39A9A",
+          "format": "color-hex",
+          "description": "Colour of error messages, in dark themes, as #rrggbb. Clear it to use the default."
+        },
+        "def-lang.colors.dark.underlineWord": {
+          "type": "string",
+          "default": "#88A9D8",
+          "format": "color-hex",
+          "description": "Colour of the hover underline under a def's fixed words, in dark themes, as #rrggbb. A theme colour id (like charts.blue) works too. Clear it to use the default."
+        },
+        "def-lang.colors.dark.underlineArgument": {
+          "type": "string",
+          "default": "#E8C27A",
+          "format": "color-hex",
+          "description": "Colour of the hover underline (dashes) under the parts that fill a def's arguments, in dark themes, as #rrggbb. A theme colour id (like charts.blue) works too. Clear it to use the default."
+        },
+        "def-lang.colors.light.keyword": {
+          "type": "string",
+          "default": "#2E5A9C",
+          "format": "color-hex",
+          "description": "Colour of def, use, means and other words that start or shape a line, in light themes, as #rrggbb. Clear it to use the default."
+        },
+        "def-lang.colors.light.word": {
+          "type": "string",
+          "default": "#2E5A9C",
+          "format": "color-hex",
+          "description": "Colour of def-lang's own small words inside a line (is, and, of, ...), in light themes, as #rrggbb. Clear it to use the default."
+        },
+        "def-lang.colors.light.flag": {
+          "type": "string",
+          "default": "#67707F",
+          "format": "color-hex",
+          "description": "Colour of flags and modifiers (italic), in light themes, as #rrggbb. Clear it to use the default."
+        },
+        "def-lang.colors.light.operator": {
+          "type": "string",
+          "default": "#2E5A9C",
+          "format": "color-hex",
+          "description": "Colour of operators, brackets and separators, in light themes, as #rrggbb. Clear it to use the default."
+        },
+        "def-lang.colors.light.phrase": {
+          "type": "string",
+          "default": "#2E3440",
+          "format": "color-hex",
+          "description": "Colour of def phrases, like count the visit, in light themes, as #rrggbb. Clear it to use the default."
+        },
+        "def-lang.colors.light.variable": {
+          "type": "string",
+          "default": "#8A6210",
+          "format": "color-hex",
+          "description": "Colour of variables (A0 and your own), in light themes, as #rrggbb. Clear it to use the default."
+        },
+        "def-lang.colors.light.string": {
+          "type": "string",
+          "default": "#3E7A3D",
+          "format": "color-hex",
+          "description": "Colour of quoted text and library names, in light themes, as #rrggbb. Clear it to use the default."
+        },
+        "def-lang.colors.light.number": {
+          "type": "string",
+          "default": "#7A4290",
+          "format": "color-hex",
+          "description": "Colour of numbers and constant words, in light themes, as #rrggbb. Clear it to use the default."
+        },
+        "def-lang.colors.light.comment": {
+          "type": "string",
+          "default": "#6A7380",
+          "format": "color-hex",
+          "description": "Colour of comments, in light themes, as #rrggbb. Clear it to use the default."
+        },
+        "def-lang.colors.light.regex": {
+          "type": "string",
+          "default": "#7A4290",
+          "format": "color-hex",
+          "description": "Colour of regular expressions, in light themes, as #rrggbb. Clear it to use the default."
+        },
+        "def-lang.colors.light.error": {
+          "type": "string",
+          "default": "#A33A3A",
+          "format": "color-hex",
+          "description": "Colour of error messages, in light themes, as #rrggbb. Clear it to use the default."
+        },
+        "def-lang.colors.light.underlineWord": {
+          "type": "string",
+          "default": "#2E5A9C",
+          "format": "color-hex",
+          "description": "Colour of the hover underline under a def's fixed words, in light themes, as #rrggbb. A theme colour id (like charts.blue) works too. Clear it to use the default."
+        },
+        "def-lang.colors.light.underlineArgument": {
+          "type": "string",
+          "default": "#8A6210",
+          "format": "color-hex",
+          "description": "Colour of the hover underline (dashes) under the parts that fill a def's arguments, in light themes, as #rrggbb. A theme colour id (like charts.blue) works too. Clear it to use the default."
         }
       }
     },
@@ -412,18 +540,23 @@
         "icon": "$(play)"
       },
       {
-        "command": "def-lang.console",
-        "title": "Open console",
+        "command": "def-lang.newApp",
+        "title": "New app\u2026",
         "category": "def-lang"
       },
       {
-        "command": "def-lang.installLibrary",
-        "title": "Install library…",
+        "command": "def-lang.addPackage",
+        "title": "Add package\u2026",
         "category": "def-lang"
       },
       {
-        "command": "def-lang.installInterpreter",
-        "title": "Install or update the interpreter",
+        "command": "def-lang.installPackages",
+        "title": "Install packages",
+        "category": "def-lang"
+      },
+      {
+        "command": "def-lang.resetColors",
+        "title": "Reset colors to the defaults",
         "category": "def-lang"
       },
       {

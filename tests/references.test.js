@@ -203,6 +203,20 @@ test('`use` finds the libraries of the packages an app lists', () => {
   fs.rmSync(top, { recursive: true });
 });
 
+test('a {name} in a block of html leads to what fills it in', () => {
+  const page = path.join(__dirname, 'page.def');
+  const view = path.join(__dirname, 'home.def');
+  const indexes = indexFiles([
+    [page, 'html site page\n    <style>{style}</style>\n    <p>{visits}</p>\n    <p>{lost}</p>\n\ncss site style\n    a { color: red; }\n\ndef the whole page\n    page is site page with "{style}" replaced by site style\n    page\n'],
+    [view, 'def the visit data\n    data is a new table\n    put visits in data at "visits"\n    data\n'],
+  ]);
+  const at = (name, file = page) => lib.resolveHtmlReference({ kind: 'field', value: name }, file, indexes).map(t => [path.basename(t.file), t.line, t.label]);
+  assert.deepEqual(at('style'), [['page.def', 9, 'is replaced by']]);
+  assert.deepEqual(at('visits'), [['home.def', 2, 'is put in the answer by']]);
+  assert.deepEqual(at('lost'), []);
+  assert.ok(lib.languageNames(['kernel["languages"]["css"] is "html"\n']).has('css'));
+});
+
 test('capital arguments and a family in brackets lead to their definition', { skip: !fs.existsSync(path.join(__dirname, '../../deflang-lib/languages/def.def')) }, () => {
   const file = path.join(__dirname, 'x.def');
   const indexes = indexFiles([[file, 'machine[for SIGN in [>=, <]] A SIGN B\n    given int, int, gives bool\n        return A SIGN B;\ndef PERCENT percent of WHOLE\n    PERCENT\n']]);

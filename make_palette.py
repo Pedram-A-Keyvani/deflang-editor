@@ -59,6 +59,26 @@ UNDERLINE = {
     "word": {"dark": "#88A9D8", "light": "#2E5A9C"},
     "argument": {"dark": "#E8C27A", "light": "#8A6210"},
 }
+for _mode in PALETTES:
+    PALETTES[_mode]["underlineWord"] = UNDERLINE["word"][_mode]
+    PALETTES[_mode]["underlineArgument"] = UNDERLINE["argument"][_mode]
+
+# the settings def-lang.colors.dark.NAME and def-lang.colors.light.NAME, one per colour
+LABELS = {
+    "keyword": "def, use, means and other words that start or shape a line",
+    "word": "def-lang's own small words inside a line (is, and, of, ...)",
+    "flag": "flags and modifiers (italic)",
+    "operator": "operators, brackets and separators",
+    "phrase": "def phrases, like count the visit",
+    "variable": "variables (A0 and your own)",
+    "string": "quoted text and library names",
+    "number": "numbers and constant words",
+    "comment": "comments",
+    "regex": "regular expressions",
+    "error": "error messages",
+    "underlineWord": "the hover underline under a def's fixed words",
+    "underlineArgument": "the hover underline (dashes) under the parts that fill a def's arguments",
+}
 
 SCOPES = [
     (["storage.type.def.def", "keyword.control.import.def"], "keyword", "bold"),
@@ -105,7 +125,7 @@ def rules(palette):
 if __name__ == "__main__":
     for mode, palette in PALETTES.items():
         for name, colour in palette.items():
-            if len(colour) == 7:
+            if len(colour) == 7 and not name.startswith("underline"):
                 ratio = contrast(colour, BACKGROUND[mode])
                 least = SUBTLE.get(name, 4.5)
                 assert ratio >= least, f"{mode} {name} {colour}: contrast {ratio:.1f} is below {least}"
@@ -125,14 +145,18 @@ if __name__ == "__main__":
     }
     package["contributes"].pop("defLangUnderline", None)
     props = package["contributes"]["configuration"]["properties"]
-    for name in ("wordColor", "argumentColor"):
-        props[f"def-lang.underline.{name}"]["default"] = ""
-    props["def-lang.underline.wordColor"]["description"] = (
-        "Colour of the hover underline under a def's fixed words: a theme colour id (like charts.blue) "
-        "or a #rrggbb colour. Empty: the palette's steel blue, for light and dark themes.")
-    props["def-lang.underline.argumentColor"]["description"] = (
-        "Colour of the hover underline under the parts that fill a def's arguments: a theme colour id "
-        "(like charts.yellow) or a #rrggbb colour. Empty: the palette's gold dashes, for light and dark themes.")
+    for key in [k for k in props if k.startswith("def-lang.underline.") or k.startswith("def-lang.colors.")]:
+        del props[key]
+    for mode in ("dark", "light"):
+        for name, colour in PALETTES[mode].items():
+            extra = " A theme colour id (like charts.blue) works too." if name.startswith("underline") else ""
+            props[f"def-lang.colors.{mode}.{name}"] = {
+                "type": "string",
+                "default": colour,
+                "format": "color-hex",
+                "description": f"Colour of {LABELS[name]}, in {mode} themes, as #rrggbb.{extra} "
+                               "Clear it to use the default.",
+            }
     path.write_text(json.dumps(package, indent=2) + "\n")
-    (Path(__file__).parent / "palette.json").write_text(json.dumps({"underline": UNDERLINE}, indent=2) + "\n")
+    (Path(__file__).parent / "palette.json").write_text(json.dumps({"colors": PALETTES, "scopes": SCOPES}, indent=2) + "\n")
     print("wrote", path, "and palette.json")
