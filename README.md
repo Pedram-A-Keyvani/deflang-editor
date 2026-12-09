@@ -46,7 +46,8 @@ or in VS Code: Extensions view → def-lang → **Uninstall**.
 ## Before you start
 
 Install the compiler with `make -C deflang-c install`, as
-[its README](https://github.com/Pedram-A-Keyvani/deflang-c#install) says. A program without a `libraries.toml` is a program of the compiler. To use
+[its README](https://github.com/Pedram-A-Keyvani/deflang-c#install) says. An app with a `package.txt` is a program of the compiler: the editor reads the
+packages it lists to find the words. To use
 another compiler, set `def-lang.deflang` to its full path.
 
 ## With the compiler

@@ -816,17 +816,75 @@ function compilerFor(file, setting) {
   }
 }
 
-// The folders of the C compiler's library (deflang-lib, with languages/def.def in it) for a file:
-// $DEFLANG_LIB, else a deflang-lib folder beside the file's folder or any folder above it.
-function compilerLibraryFolders(file) {
-  const found = [];
-  const add = folder => { if (folder && fs.existsSync(path.join(folder, 'languages', 'def.def')) && !found.includes(folder)) found.push(folder); };
-  add(process.env.DEFLANG_LIB);
+// ---- packages, as the compiler reads them (see the README of deflang-c): an app's package.txt
+// and package.sum say which packages it is built with, and each package's own package.txt which
+// of those it may use. A package is kept in ~/.deflang/pkg/ADDRESS@VERSION, or `replace`d by a folder.
+const packageCache = () => process.env.DEFLANG_PKG || path.join(os.homedir(), '.deflang', 'pkg');
+
+// The app a file belongs to: its folder, or the nearest one above it with a main.def.
+function appFolder(file) {
   for (let d = path.dirname(file); ; d = path.dirname(d)) {
-    add(path.join(d, 'deflang-lib'));
-    if (path.dirname(d) === d) break;
+    if (fs.existsSync(path.join(d, 'main.def'))) return d;
+    if (path.dirname(d) === d) return path.dirname(file);
   }
-  return found;
+}
+
+// The last word of an address: `github.com/a/shapes` is `shapes` (and `.../shapes/v2` too).
+function shortName(address) {
+  const parts = address.split('/');
+  if (parts.length > 1 && /^v\d+$/.test(parts[parts.length - 1])) parts.pop();
+  return parts[parts.length - 1];
+}
+
+function readLines(file) {
+  try { return fs.readFileSync(file, 'utf8').split('\n').map(l => l.trim().split(/\s+/)).filter(p => p[0] && !p[0].startsWith('//')); } catch { return null; }
+}
+
+// What the app is built with: [{ address, name, version, folder, needs: [package] }], the app's own first.
+function packagesFor(file) {
+  const app = appFolder(file);
+  const lines = readLines(path.join(app, 'package.txt'));
+  if (!lines) return [];
+  const own = { address: (lines.find(p => p[0] === 'package') || [])[1] || path.basename(app), version: '', folder: app, needs: [] };
+  own.name = shortName(own.address);
+  const all = [own];
+  for (const p of lines.filter(p => p[0] === 'replace' && p[2] === '=>')) all.push({ address: p[1], name: shortName(p[1]), version: '', folder: path.resolve(app, p[3]), needs: [] });
+  for (const p of readLines(path.join(app, 'package.sum')) || []) all.push({ address: p[0], name: shortName(p[0]), version: p[1], folder: path.join(packageCache(), `${p[0]}@${p[1]}`), needs: [] });
+  // a package's file has no app of its own to tell the versions: the newest one kept will do
+  const kept = address => {
+    const at = path.join(packageCache(), path.dirname(address));
+    let names = [];
+    try { names = fs.readdirSync(at).filter(n => n.startsWith(path.basename(address) + '@v')); } catch { return null; }
+    const number = n => n.split('@v')[1].split('.').map(Number);
+    names.sort((x, y) => { const a = number(x), b = number(y); return (a[0] - b[0]) || (a[1] - b[1]) || (a[2] - b[2]); });
+    const last = names[names.length - 1];
+    return last && { address, name: shortName(address), version: last.split('@')[1], folder: path.join(at, last), needs: [] };
+  };
+  const needsOf = (pkg, text) => {
+    for (const p of text || []) {
+      if (p[0] !== 'needs') continue;
+      let used = all.find((o, i) => i && o.address === p[1]);
+      if (!used && pkg === all[0] && !fs.existsSync(path.join(pkg.folder, 'main.def')) && path.relative(packageCache(), pkg.folder).startsWith('..') === false) used = kept(p[1]);
+      if (used) pkg.needs.push(used);
+    }
+  };
+  needsOf(own, lines);
+  for (const pkg of all.slice(1)) needsOf(pkg, readLines(path.join(pkg.folder, 'package.txt')));
+  return all;
+}
+
+// The package a file is in: the app, for what is in no other.
+function packageOf(file, packages) {
+  let found = null;
+  for (const pkg of packages) {
+    if (file.startsWith(pkg.folder + path.sep) && (!found || pkg.folder.length > found.folder.length)) found = pkg;
+  }
+  return found || packages[0] || null;
+}
+
+// The folders of the packages (not the app) that a file's app is built with.
+function compilerLibraryFolders(file) {
+  return packagesFor(file).slice(1).map(p => p.folder).filter(f => fs.existsSync(f));
 }
 
 // The .def files of a folder; a main.def marks a program, so it is not one of them.
@@ -842,44 +900,29 @@ function libraryFiles(folder) {
   return [folder, ...inside.map(e => path.join(folder, e.name))].flatMap(filesIn);
 }
 
-// Where `deflang add` keeps libraries: one folder for each, NAME@COMMIT.
-const installCache = () => process.env.DEFLANG_LIBS || path.join(os.homedir(), '.deflang', 'libs');
-
-// The installed libraries a file may use: those in the libs.txt of its own library, if it is
-// an installed one, else of its app.
-function installedLibraries(file) {
-  const inside = path.relative(installCache(), file);
-  const owner = inside && !inside.startsWith('..') && !path.isAbsolute(inside)
-    ? path.join(installCache(), inside.split(path.sep)[0]) : path.dirname(file);
-  let text;
-  try { text = fs.readFileSync(path.join(owner, 'libs.txt'), 'utf8'); } catch { return []; }
-  const found = [];
-  for (const line of text.split('\n')) {
-    const m = /^\s*([\w-]+)\s+\S+\s+\S+\s+([0-9a-f]{40,})\s*$/.exec(line);
-    if (m) found.push({ name: m[1], folder: path.join(installCache(), `${m[1]}@${m[2]}`) });
-  }
-  return found;
-}
-
-// The files `use NAME` brings in, as the compiler finds them: NAME.def beside the file or in
-// the libraries, or every file of the folder NAME in either; or an installed library NAME (or
-// NAME/PART). A folder in an installed library adds to the folder of the same name.
+// The files `use NAME` brings in, as the compiler finds them: NAME.def, or every file of the folder
+// NAME, beside the file or at the top of its package; or PACKAGE/NAME in a package its own
+// package needs (PACKAGE: the address or its last word), and PACKAGE alone is every file at the top.
 function resolveImports(name, fromFile) {
-  const dirs = [path.dirname(fromFile), programFolder(fromFile), ...compilerLibraryFolders(fromFile)];
-  for (const dir of dirs) {
-    const candidate = path.join(dir, name + '.def');
-    if (candidate !== fromFile && fs.existsSync(candidate)) return [candidate];
+  const packages = packagesFor(fromFile);
+  const owner = packageOf(fromFile, packages);
+  const found = [];
+  const add = (file, folder) => {
+    if (file && fs.existsSync(file) && file !== fromFile) found.push(file);
+    if (folder) found.push(...filesIn(folder).filter(f => f !== fromFile));
+  };
+  for (const dir of new Set([path.dirname(fromFile), owner && owner.folder].filter(Boolean))) add(path.join(dir, name + '.def'), path.join(dir, name));
+  for (const pkg of (owner && owner.needs) || []) {
+    if (found.length) break;
+    for (const prefix of [pkg.address, pkg.name]) {
+      const rest = name === prefix ? '' : name.startsWith(prefix + '/') ? name.slice(prefix.length + 1) : null;
+      if (rest === null) continue;
+      add(rest ? path.join(pkg.folder, rest + '.def') : null, path.join(pkg.folder, rest));
+      break;
+    }
   }
-  const files = dirs.flatMap(dir => filesIn(path.join(dir, name)));
-  const [first, ...part] = name.split('/');
-  for (const library of installedLibraries(fromFile)) {
-    if (library.name !== first) { files.push(...filesIn(path.join(library.folder, name))); continue; }
-    const one = path.join(library.folder, ...part) + '.def';
-    if (part.length && fs.existsSync(one)) files.push(one);
-    files.push(...filesIn(path.join(library.folder, ...part)));
-  }
-  const others = [...new Set(files)].filter(f => f !== fromFile);
-  if (others.length) return others;
+  const files = [...new Set(found)];
+  if (files.length) return files;
   const one = olderImport(name, fromFile);
   return one ? [one] : [];
 }
@@ -1983,7 +2026,7 @@ module.exports = {
   COMPILER_HELP, compilerWordAt,
   FLAG_HELP, flagAt, KEY_HELP, keyAt, KERNEL_HELP, selfKeyAt, selfFieldAt, pythonSelfAt, PYTHON_OBJECTS, objectFieldAt, flagWarnings, wrapsOnLine,
   indexText, findDefinitions, findEntry, findVariable, findLinks, sourceOf, headerOf, descriptionOf, splitDescription, readableToRegex,
-  packageFolder, programFolder, libraryFolder, linkedFolders, listedLibraries, globalFolder, resolveImport, resolveImports, libraryFiles, installedLibraries, visibleIndexes, templateExpressionAt, wordAt, phrasesIn, defOrder, orderStarts, structureAt,
+  packageFolder, programFolder, libraryFolder, linkedFolders, listedLibraries, globalFolder, resolveImport, resolveImports, libraryFiles, packagesFor, packageOf, visibleIndexes, templateExpressionAt, wordAt, phrasesIn, defOrder, orderStarts, structureAt,
   completionsAt, defSnippet, patternParts, importNames, formatText, formatTextWith, bodyLanguageAt,
   variableNames, variablesIn, languageNames, findLanguage, isComment, apiRoutes, viewPaths, htmlReferenceAt, resolveHtmlReference,
   referencesForPhrase, referencesForVariable, referencesForWord, referencesForHtml,

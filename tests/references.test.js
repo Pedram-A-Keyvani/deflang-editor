@@ -172,30 +172,34 @@ test('the C of an entry hook is not read as def-lang', { skip: !fs.existsSync(pa
   assert.ok(checked > 30, `only ${checked} lines checked`);
 });
 
-test('`use` of a folder brings in each of its files', { skip: !fs.existsSync(path.join(__dirname, '../../deflang-lib/languages/def.def')) }, () => {
-  const program = path.join(__dirname, '../../deflang-c/tests/programs/folder-use.def');
-  const names = name => lib.resolveImports(name, program).map(f => path.basename(f));
-  assert.deepEqual(names('flags'), ['for.def', 'level.def', 'literal.def']);
-  assert.deepEqual(names('flags/level'), ['level.def']);
-  assert.deepEqual(names('figures'), ['flat.def', 'round.def']);
-});
-
-test('`use` finds the libraries an app lists in libs.txt', () => {
-  const os = require('os');
-  const top = fs.mkdtempSync(path.join(os.tmpdir(), 'libs-'));
-  const commit = 'a'.repeat(40);
-  const kept = path.join(top, 'cache', `shapes@${commit}`);
-  fs.mkdirSync(path.join(kept, 'flags'), { recursive: true });
-  for (const file of ['flat.def', 'flags/quiet.def']) fs.writeFileSync(path.join(kept, file), '');
-  fs.writeFileSync(path.join(top, 'libs.txt'), `shapes https://x/shapes.git v1 ${commit}\n`);
-  const before = process.env.DEFLANG_LIBS;
-  process.env.DEFLANG_LIBS = path.join(top, 'cache');
-  const program = path.join(top, 'main.def');
-  const names = name => lib.resolveImports(name, program).map(f => path.relative(kept, f));
-  assert.deepEqual(names('shapes'), ['flat.def']);
-  assert.deepEqual(names('shapes/flat'), ['flat.def']);
-  assert.ok(names('flags').includes(path.join('flags', 'quiet.def')));
-  if (before === undefined) delete process.env.DEFLANG_LIBS; else process.env.DEFLANG_LIBS = before;
+test('`use` finds the libraries of the packages an app lists', () => {
+  const top = fs.mkdtempSync(path.join(require('os').tmpdir(), 'pkg-'));
+  const write = (file, text) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, text); };
+  write(path.join(top, 'lib', 'package.txt'), 'package example.test/lib\n');
+  for (const file of ['math.def', 'flags/for.def', 'flags/level.def']) write(path.join(top, 'lib', file), '');
+  write(path.join(top, 'cache', 'example.test', 'other@v1.0.0', 'package.txt'), 'package example.test/other\nneeds example.test/lib v0.1.0\n');
+  write(path.join(top, 'cache', 'example.test', 'other@v1.0.0', 'circle.def'), '');
+  write(path.join(top, 'cache', 'example.test', 'lib@v0.1.0', 'math.def'), '');
+  write(path.join(top, 'app', 'package.txt'), 'package app\nneeds example.test/lib v0.1.0\nneeds example.test/other v1.0.0\nreplace example.test/lib => ../lib\n');
+  write(path.join(top, 'app', 'package.sum'), 'example.test/other v1.0.0 abc\n');
+  write(path.join(top, 'app', 'main.def'), '');
+  write(path.join(top, 'app', 'parts', 'part.def'), '');
+  write(path.join(top, 'app', 'flags', 'own.def'), '');
+  const before = process.env.DEFLANG_PKG;
+  process.env.DEFLANG_PKG = path.join(top, 'cache');
+  const names = (name, from = 'main.def') => lib.resolveImports(name, path.join(top, 'app', from)).map(f => path.relative(top, f));
+  assert.deepEqual(names('lib/math'), [path.join('lib', 'math.def')]);
+  assert.deepEqual(names('example.test/lib/math'), [path.join('lib', 'math.def')]);
+  assert.deepEqual(names('lib/flags'), [path.join('lib', 'flags', 'for.def'), path.join('lib', 'flags', 'level.def')]);
+  assert.deepEqual(names('lib'), [path.join('lib', 'math.def')]);
+  assert.deepEqual(names('flags'), [path.join('app', 'flags', 'own.def')]);
+  assert.deepEqual(names('lib/math', 'parts/part.def'), [path.join('lib', 'math.def')]);
+  assert.deepEqual(names('other/circle'), [path.join('cache', 'example.test', 'other@v1.0.0', 'circle.def')]);
+  // a package sees what its own package.txt lists
+  const other = path.join(top, 'cache', 'example.test', 'other@v1.0.0', 'circle.def');
+  assert.deepEqual(lib.resolveImports('lib/math', other).map(f => path.relative(top, f)), [path.join('cache', 'example.test', 'lib@v0.1.0', 'math.def')]);
+  assert.deepEqual(lib.resolveImports('other/circle', path.join(top, 'lib', 'math.def')), []);
+  if (before === undefined) delete process.env.DEFLANG_PKG; else process.env.DEFLANG_PKG = before;
   fs.rmSync(top, { recursive: true });
 });
 

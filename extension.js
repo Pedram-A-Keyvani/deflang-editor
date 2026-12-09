@@ -86,26 +86,10 @@ async function indexes(document) {
         }
       }
     }
-    // installed libraries (`deflang add`) of the open file and of the workspace's apps, and theirs
-    const apps = document.uri.scheme === 'file' ? [document.uri.fsPath] : [];
-    for (const uri of await vscode.workspace.findFiles('**/libs.txt', '**/node_modules/**', 500)) apps.push(uri.fsPath);
-    const folders = new Set();
-    const follow = from => {
-      for (const { folder } of lib.installedLibraries(from)) {
-        if (folders.has(folder) || !require('fs').existsSync(folder)) continue;
-        folders.add(folder);
-        for (const file of lib.libraryFiles(folder)) {
-          if (!texts.has(file)) {
-            try { texts.set(file, require('fs').readFileSync(file, 'utf8')); } catch (error) { log.appendLine(`could not read ${file}: ${error}`); }
-          }
-        }
-        follow(require('path').join(folder, 'libs.txt'));
-      }
-    };
-    apps.forEach(follow);
-    // the C compiler's library (deflang-lib) beside the workspace or the open file: its words are the ones used
+    // the packages an app is built with (package.txt, package.sum): the words its files are read with
     const starts = [...(vscode.workspace.workspaceFolders || []).map(f => pathNode.join(f.uri.fsPath, 'x.def')),
       ...(document.uri.scheme === 'file' ? [document.uri.fsPath] : [])];
+    for (const uri of await vscode.workspace.findFiles('**/package.txt', '**/node_modules/**', 500)) starts.push(pathNode.join(pathNode.dirname(uri.fsPath), 'main.def'));
     for (const start of starts) {
       for (const folder of lib.compilerLibraryFolders(start)) {
         for (const file of lib.libraryFiles(folder)) {
