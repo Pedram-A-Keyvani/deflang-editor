@@ -180,6 +180,25 @@ test('`use` of a folder brings in each of its files', { skip: !fs.existsSync(pat
   assert.deepEqual(names('figures'), ['flat.def', 'round.def']);
 });
 
+test('`use` finds the libraries an app lists in libs.txt', () => {
+  const os = require('os');
+  const top = fs.mkdtempSync(path.join(os.tmpdir(), 'libs-'));
+  const commit = 'a'.repeat(40);
+  const kept = path.join(top, 'cache', `shapes@${commit}`);
+  fs.mkdirSync(path.join(kept, 'flags'), { recursive: true });
+  for (const file of ['flat.def', 'flags/quiet.def']) fs.writeFileSync(path.join(kept, file), '');
+  fs.writeFileSync(path.join(top, 'libs.txt'), `shapes https://x/shapes.git v1 ${commit}\n`);
+  const before = process.env.DEFLANG_LIBS;
+  process.env.DEFLANG_LIBS = path.join(top, 'cache');
+  const program = path.join(top, 'main.def');
+  const names = name => lib.resolveImports(name, program).map(f => path.relative(kept, f));
+  assert.deepEqual(names('shapes'), ['flat.def']);
+  assert.deepEqual(names('shapes/flat'), ['flat.def']);
+  assert.ok(names('flags').includes(path.join('flags', 'quiet.def')));
+  if (before === undefined) delete process.env.DEFLANG_LIBS; else process.env.DEFLANG_LIBS = before;
+  fs.rmSync(top, { recursive: true });
+});
+
 test('capital arguments and a family in brackets lead to their definition', { skip: !fs.existsSync(path.join(__dirname, '../../deflang-lib/languages/def.def')) }, () => {
   const file = path.join(__dirname, 'x.def');
   const indexes = indexFiles([[file, 'machine[for SIGN in [>=, <]] A SIGN B\n    given int, int, gives bool\n        return A SIGN B;\ndef PERCENT percent of WHOLE\n    PERCENT\n']]);

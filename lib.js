@@ -3,6 +3,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const os = require('os');
 
 const FLAG = /^(as\s+written|regex)\s+/;
 const MODIFIERS = /^(?:(?:internal|shared|verbatim|beside|naming)\s+)*/; // words in front of a definition
@@ -841,16 +842,44 @@ function libraryFiles(folder) {
   return [folder, ...inside.map(e => path.join(folder, e.name))].flatMap(filesIn);
 }
 
+// Where `deflang add` keeps libraries: one folder for each, NAME@COMMIT.
+const installCache = () => process.env.DEFLANG_LIBS || path.join(os.homedir(), '.deflang', 'libs');
+
+// The installed libraries a file may use: those in the libs.txt of its own library, if it is
+// an installed one, else of its app.
+function installedLibraries(file) {
+  const inside = path.relative(installCache(), file);
+  const owner = inside && !inside.startsWith('..') && !path.isAbsolute(inside)
+    ? path.join(installCache(), inside.split(path.sep)[0]) : path.dirname(file);
+  let text;
+  try { text = fs.readFileSync(path.join(owner, 'libs.txt'), 'utf8'); } catch { return []; }
+  const found = [];
+  for (const line of text.split('\n')) {
+    const m = /^\s*([\w-]+)\s+\S+\s+\S+\s+([0-9a-f]{40,})\s*$/.exec(line);
+    if (m) found.push({ name: m[1], folder: path.join(installCache(), `${m[1]}@${m[2]}`) });
+  }
+  return found;
+}
+
 // The files `use NAME` brings in, as the compiler finds them: NAME.def beside the file or in
-// the libraries, or every file of the folder NAME in either.
+// the libraries, or every file of the folder NAME in either; or an installed library NAME (or
+// NAME/PART). A folder in an installed library adds to the folder of the same name.
 function resolveImports(name, fromFile) {
   const dirs = [path.dirname(fromFile), programFolder(fromFile), ...compilerLibraryFolders(fromFile)];
   for (const dir of dirs) {
     const candidate = path.join(dir, name + '.def');
     if (candidate !== fromFile && fs.existsSync(candidate)) return [candidate];
   }
-  const files = [...new Set(dirs.flatMap(dir => filesIn(path.join(dir, name))))].filter(f => f !== fromFile);
-  if (files.length) return files;
+  const files = dirs.flatMap(dir => filesIn(path.join(dir, name)));
+  const [first, ...part] = name.split('/');
+  for (const library of installedLibraries(fromFile)) {
+    if (library.name !== first) { files.push(...filesIn(path.join(library.folder, name))); continue; }
+    const one = path.join(library.folder, ...part) + '.def';
+    if (part.length && fs.existsSync(one)) files.push(one);
+    files.push(...filesIn(path.join(library.folder, ...part)));
+  }
+  const others = [...new Set(files)].filter(f => f !== fromFile);
+  if (others.length) return others;
   const one = olderImport(name, fromFile);
   return one ? [one] : [];
 }
@@ -1954,7 +1983,7 @@ module.exports = {
   COMPILER_HELP, compilerWordAt,
   FLAG_HELP, flagAt, KEY_HELP, keyAt, KERNEL_HELP, selfKeyAt, selfFieldAt, pythonSelfAt, PYTHON_OBJECTS, objectFieldAt, flagWarnings, wrapsOnLine,
   indexText, findDefinitions, findEntry, findVariable, findLinks, sourceOf, headerOf, descriptionOf, splitDescription, readableToRegex,
-  packageFolder, programFolder, libraryFolder, linkedFolders, listedLibraries, globalFolder, resolveImport, resolveImports, libraryFiles, visibleIndexes, templateExpressionAt, wordAt, phrasesIn, defOrder, orderStarts, structureAt,
+  packageFolder, programFolder, libraryFolder, linkedFolders, listedLibraries, globalFolder, resolveImport, resolveImports, libraryFiles, installedLibraries, visibleIndexes, templateExpressionAt, wordAt, phrasesIn, defOrder, orderStarts, structureAt,
   completionsAt, defSnippet, patternParts, importNames, formatText, formatTextWith, bodyLanguageAt,
   variableNames, variablesIn, languageNames, findLanguage, isComment, apiRoutes, viewPaths, htmlReferenceAt, resolveHtmlReference,
   referencesForPhrase, referencesForVariable, referencesForWord, referencesForHtml,
