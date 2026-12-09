@@ -2,7 +2,7 @@
   "name": "def-lang",
   "displayName": "def-lang",
   "description": "The def-lang language: edit .def programs and TOML configuration, with IntelliSense for library and settings files",
-  "version": "0.68.0",
+  "version": "0.69.0",
   "publisher": "def-lang",
   "license": "MIT",
   "engines": {
@@ -364,12 +364,20 @@
       "cSpell.languageSettings": [
         {
           "languageId": "def-lang",
+          "dictionaries": [
+            "cpp",
+            "softwareTerms",
+            "html",
+            "css",
+            "typescript"
+          ],
           "words": [
             "ccode",
             "machine",
             "cshared",
             "deflang",
-            "def-lang"
+            "def-lang",
+            "ctzll"
           ]
         }
       ]
