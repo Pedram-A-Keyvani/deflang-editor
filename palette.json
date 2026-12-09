@@ -133,5 +133,20 @@
       "error",
       "bold"
     ]
-  ]
+  ],
+  "labels": {
+    "keyword": "def, use, means and other words that start or shape a line",
+    "word": "def-lang's own small words inside a line (is, and, of, ...)",
+    "flag": "flags and modifiers (italic)",
+    "operator": "operators, brackets and separators",
+    "phrase": "def phrases, like count the visit",
+    "variable": "variables (A0 and your own)",
+    "string": "quoted text and library names",
+    "number": "numbers and constant words",
+    "comment": "comments",
+    "regex": "regular expressions",
+    "error": "error messages",
+    "underlineWord": "the hover underline under a def's fixed words",
+    "underlineArgument": "the hover underline (dashes) under the parts that fill a def's arguments"
+  }
 }

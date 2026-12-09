@@ -158,5 +158,5 @@ if __name__ == "__main__":
                                "Clear it to use the default.",
             }
     path.write_text(json.dumps(package, indent=2) + "\n")
-    (Path(__file__).parent / "palette.json").write_text(json.dumps({"colors": PALETTES, "scopes": SCOPES}, indent=2) + "\n")
+    (Path(__file__).parent / "palette.json").write_text(json.dumps({"colors": PALETTES, "scopes": SCOPES, "labels": LABELS}, indent=2) + "\n")
     print("wrote", path, "and palette.json")

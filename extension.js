@@ -207,6 +207,13 @@ function referencesOf(found, file) {
 }
 
 // Any error in a provider goes to the panel instead of failing silently.
+// the colours' defaults (palette.json, from make_palette.py) and the user's settings over them
+const palette = require('./palette.json');
+const colourOf = (mode, name) => {
+  const value = vscode.workspace.getConfiguration('def-lang.colors').get(`${mode}.${name}`);
+  return value || palette.colors[mode][name];
+};
+
 function logged(name, provide) {
   return async (...args) => {
     try { return await provide(...args); } catch (error) { log.appendLine(`${name} failed: ${error && error.stack || error}`); return undefined; }
@@ -263,11 +270,6 @@ function activate(context) {
   context.subscriptions.push(vscode.workspace.onDidOpenTextDocument(checkCompiler));
   // the colours: settings def-lang.colors.dark.NAME and def-lang.colors.light.NAME, whose
   // defaults are the palette (palette.json, from make_palette.py)
-  const palette = require('./palette.json');
-  const colourOf = (mode, name) => {
-    const value = vscode.workspace.getConfiguration('def-lang.colors').get(`${mode}.${name}`);
-    return value || palette.colors[mode][name];
-  };
   const line = part => {
     const name = part === 'word' ? 'underlineWord' : 'underlineArgument';
     // a theme colour id like charts.yellow is the CSS variable --vscode-charts-yellow
@@ -697,6 +699,70 @@ function registerCommands(context) {
     const what = await vscode.window.showInputBox({ prompt: `Add a package to ${pathNode.basename(app)}: its address, and @VERSION for another than the newest`, placeHolder: 'github.com/someone/shapes@v1.2.0' });
     if (!what) return;
     terminal(context, 'def-lang add', app).sendText(`${deflangCommand()} add ${quote(app)} ${quote(what)}`);
+  })));
+  // a window with a color picker for every color, in dark and light themes, and a reset button each
+  let colourPanel;
+  context.subscriptions.push(vscode.commands.registerCommand('def-lang.pickColors', logged('pick colors', async () => {
+    if (colourPanel) return colourPanel.reveal();
+    colourPanel = vscode.window.createWebviewPanel('defLangColors', 'def-lang colors', vscode.ViewColumn.Beside, { enableScripts: true });
+    colourPanel.onDidDispose(() => { colourPanel = undefined; });
+    const config = () => vscode.workspace.getConfiguration('def-lang.colors');
+    const state = () => Object.keys(palette.colors.dark).map(name => ({
+      name, label: palette.labels[name],
+      dark: colourOf('dark', name), light: colourOf('light', name),
+      darkDefault: palette.colors.dark[name], lightDefault: palette.colors.light[name],
+    }));
+    const send = () => colourPanel && colourPanel.webview.postMessage({ rows: state() });
+    colourPanel.webview.onDidReceiveMessage(async message => {
+      const target = vscode.ConfigurationTarget.Global;
+      if (message.reset === 'all') {
+        for (const mode of ['dark', 'light']) for (const name of Object.keys(palette.colors[mode])) await config().update(`${mode}.${name}`, undefined, target);
+      } else if (message.reset) {
+        await config().update(message.reset, undefined, target);
+      } else if (message.set && /^#[0-9a-fA-F]{6}$/.test(message.value)) {
+        await config().update(message.set, message.value.toUpperCase(), target);
+      }
+      send();
+    });
+    const nonce = String(Math.random()).slice(2);
+    colourPanel.webview.html = `<!DOCTYPE html><html><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}'">
+<style>
+body { font-family: var(--vscode-font-family); color: var(--vscode-foreground); padding: 1em 2em; }
+table { border-collapse: collapse; } td, th { padding: 4px 14px 4px 0; text-align: left; font-weight: normal; }
+th { color: var(--vscode-descriptionForeground); }
+input[type=color] { width: 44px; height: 26px; border: 1px solid var(--vscode-widget-border, #888); background: none; padding: 0; }
+button { background: var(--vscode-button-secondaryBackground); color: var(--vscode-button-secondaryForeground); border: 0; padding: 3px 10px; cursor: pointer; }
+button:disabled { opacity: .35; cursor: default; }
+code { font-family: var(--vscode-editor-font-family); }
+</style></head><body>
+<h2>def-lang colors</h2>
+<p><button id="all">Reset all</button></p>
+<table id="t"></table>
+<script nonce="${nonce}">
+const vscode = acquireVsCodeApi();
+const table = document.getElementById('t');
+const initial = ${JSON.stringify({ rows: state() }).replace(/</g, '\\u003c')};
+const cell = (row, mode) => {
+  const shown = /^#[0-9a-fA-F]{6}$/.test(row[mode]) ? row[mode] : row[mode + 'Default'];
+  const value = row[mode], same = value.toLowerCase() === row[mode + 'Default'].toLowerCase();
+  return '<td><input type="color" value="' + shown.toLowerCase() + '" data-set="' + mode + '.' + row.name + '"></td>'
+    + '<td><button data-reset="' + mode + '.' + row.name + '"' + (same ? ' disabled' : '') + '>Reset</button></td>';
+};
+const render = data => {
+  table.innerHTML = '<tr><th></th><th>Dark themes</th><th></th><th>Light themes</th><th></th></tr>'
+    + data.rows.map(row => '<tr><td>' + row.label + '</td>' + cell(row, 'dark') + cell(row, 'light') + '</tr>').join('');
+};
+render(initial);
+window.addEventListener('message', event => {
+  if (event.data.rows) render(event.data);
+});
+table.addEventListener('change', event => { if (event.target.dataset.set) vscode.postMessage({ set: event.target.dataset.set, value: event.target.value }); });
+table.addEventListener('click', event => { if (event.target.dataset.reset) vscode.postMessage({ reset: event.target.dataset.reset }); });
+document.getElementById('all').addEventListener('click', () => vscode.postMessage({ reset: 'all' }));
+vscode.postMessage({});
+</script></body></html>`;
+    send();
   })));
   context.subscriptions.push(vscode.commands.registerCommand('def-lang.resetColors', logged('reset colors', async () => {
     const config = vscode.workspace.getConfiguration('def-lang.colors');

@@ -105,6 +105,7 @@ anything. To use another compiler, set `def-lang.deflang` to its full path.
 | `def-lang.deflang` | the compiler: its full path; empty: `deflang-c/deflang` beside the file (for working on the compiler), else `deflang` on your PATH |
 | `def-lang.checkForUpdates` | look for a newer def-lang on GitHub once a day (on by default) |
 | `def-lang.formatBodies` | Format Document formats bodies in other languages too (on by default) |
+| `def-lang: Pick colors…` | opens a panel with a color picker for every color, dark and light, and a Reset button each |
 | `def-lang.colors.dark.NAME`, `def-lang.colors.light.NAME` | the colors, one setting per item for dark and light themes (`keyword`, `word`, `flag`, `operator`, `phrase`, `variable`, `string`, `number`, `comment`, `regex`, `error`, `underlineWord`, `underlineArgument`), `#rrggbb`; the underlines also take a theme color id like `charts.blue`. Clear one to get the default back |
 
 The colors work with light and dark themes. Your own
