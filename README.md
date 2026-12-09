@@ -1,7 +1,8 @@
 # def-lang for VS Code
 
-The [def-lang](https://github.com/Pedram-A-Keyvani/deflang) language in VS Code, for
-`.def` programs and their `.toml` configuration files.
+def-lang in VS Code, for `.def` programs and libraries. It works with the compiler,
+[deflang-c](https://github.com/Pedram-A-Keyvani/deflang-c), and still supports programs of the
+older [Python interpreter](https://github.com/Pedram-A-Keyvani/deflang).
 
 ## Install
 
@@ -44,12 +45,34 @@ or in VS Code: Extensions view → def-lang → **Uninstall**.
 
 ## Before you start
 
-**The C compiler.** A program without a `libraries.toml` runs with `deflang run`, the
-compiler in `deflang-c` (it needs `gcc`): set `def-lang.deflang` to its full path, or put
-it on your PATH. Files of the new library (`ccode` words with C bodies, `cshared`, and
-`kernel` lines) are coloured, with their C bodies as C.
+Build the compiler in `deflang-c` with `make` (it needs `gcc`), with the `deflang-lib` folder
+beside it. A program without a `libraries.toml` is a program of the compiler. Set
+`def-lang.deflang` to the compiler's full path, or put it on your PATH, to run programs.
 
-**The old interpreter.** A program with a `libraries.toml` runs the def-lang interpreter, with Python 3.11 or newer. When it starts, it looks
+## With the compiler
+
+- **Run this program** (the ▶ button on a `.def` file) runs it with `deflang run`.
+- **Hover on a phrase**: the phrase, what it does, how the compiler groups the line, its level
+  and where it is defined. Ctrl+click goes there.
+
+  ```
+  A + B
+  Whole numbers stay exact; a result too big for 64 bits stops with an error.
+  a_var is (a_shared + 5)
+  level 3 · math.def:51
+  ```
+
+- **Hover in a library file** also explains `use` lines, the flags and arguments of a
+  definition, `words` and `on … in c` lines, and the names in C bodies, such as `dl_compare`.
+- **Underlines** show a pattern: its own words solid, what fills it dotted.
+- **Only what the file sees**: the extension asks `deflang words` which words the file's lines
+  are read with, and `deflang read` how they are grouped. This needs a saved file in a trusted
+  workspace, because asking loads the file and runs the C of its libraries' hooks.
+- **Colors**, including the C of `machine`, `cshared` and `on … in c` bodies.
+
+## With the older interpreter
+
+A program with a `libraries.toml` runs the def-lang interpreter, with Python 3.11 or newer. When it starts, it looks
 for the interpreter: the `def-lang.folder` setting, your shell's `def-lang` alias, or
 an installed deflang. If it doesn't find one, it asks, at every start until it is set
 up (**Not now** waits for the next start; **Don't ask again** lasts until the next
@@ -63,7 +86,7 @@ Then it sets everything up by itself: `def-lang.folder` shows the folder, and th
 `def-lang` command is added to your terminal (one line in `~/.bashrc` or `~/.zshrc`,
 unless a `def-lang` alias is there already). Open a new terminal to use it.
 
-## Commands
+### Commands
 
 - **Run this program** (the ▶ button on a `.def` file): runs it in a terminal. A file
   of a program runs the program's `main.def`.
@@ -75,7 +98,7 @@ unless a `def-lang` alias is there already). Open a new terminal to use it.
   global, or a local library (a folder of the project). It installs the libraries
   that library uses too.
 
-## Editing
+### Editing
 
 - **TOML files** (`libraries.toml`, `settings.toml` and other `.toml` files) have
   syntax highlighting, comment toggling and bracket matching. TOML bodies declared
@@ -83,13 +106,9 @@ unless a `def-lang` alias is there already). Open a new terminal to use it.
   entries and fields in `libraries.toml`, and setting names and expected value kinds
   in `settings.toml` when the program declares them in its `.def` files. Press
   Ctrl+Space to request key suggestions while editing either file.
-- **Colours** for comments, `def` lines and their flags, arguments, text, numbers,
+- **Colors** for comments, `def` lines and their flags, arguments, text, numbers,
   variables and the phrases of your defs. Bodies in another language (Python, HTML,
-  CSS, JavaScript, …), including `hook` bodies, are coloured in that language.
-- **Only what the file sees** (the C compiler): for a saved file in a trusted
-  workspace, the extension asks `deflang words` which words the file's lines are
-  read with, and offers those definitions only. Asking loads the file, which runs
-  the C of its libraries' hooks, so an untrusted workspace is only read.
+  CSS, JavaScript, …), including `hook` bodies, are colored in that language.
 - **Hover and Ctrl+click** (or F12) on a phrase go to its definition and show its
   description: the comment lines right above it. That covers `def` lines and the
   language-prefixed ones (`python[written] A0 is A1`), so `is` and `say` work too.
@@ -140,13 +159,14 @@ unless a `def-lang` alias is there already). Open a new terminal to use it.
 
 | Setting | Is |
 |---|---|
+| `def-lang.deflang` | the compiler that runs programs; empty: `deflang` on your PATH |
 | `def-lang.folder` | the folder that holds the interpreter's `deflang` folder, like `~/code`; filled in by the extension when it finds or installs it |
 | `def-lang.python` | the Python (3.11 or newer) that runs def-lang: `python3` (left at that, the one your `def-lang` alias names; `python` on Windows) |
 | `def-lang.checkForUpdates` | look for a newer def-lang on GitHub once a day (on by default) |
-| `def-lang.compiler` | the C compiler, asked which words a file sees; empty: `deflang-c/deflang` beside the file or above it |
+| `def-lang.compiler` | the compiler asked which words a file sees and how its lines are grouped; empty: `deflang-c/deflang` beside the file or above it |
 | `def-lang.formatBodies` | Format Document formats bodies in other languages too (on by default) |
-| `def-lang.underline.wordColor` | colour of the underline under a def's fixed words, `#rrggbb`: in `settings.json`, click its colour box to pick one (a theme colour id like `charts.blue` works too) |
-| `def-lang.underline.argumentColor` | colour of the underline under the parts that fill a def's arguments |
+| `def-lang.underline.wordColor` | color of the underline under a def's fixed words, `#rrggbb`: in `settings.json`, click its color box to pick one (a theme color id like `charts.blue` works too) |
+| `def-lang.underline.argumentColor` | color of the underline under the parts that fill a def's arguments |
 
-The colours work with light and dark themes. Your own
+The colors work with light and dark themes. Your own
 `editor.tokenColorCustomizations` replace them.
