@@ -45,9 +45,9 @@ or in VS Code: Extensions view → def-lang → **Uninstall**.
 
 ## Before you start
 
-Build the compiler in `deflang-c` with `make` (it needs `gcc`), with the `deflang-lib` folder
-beside it. A program without a `libraries.toml` is a program of the compiler. Set
-`def-lang.deflang` to the compiler's full path, or put it on your PATH, to run programs.
+Install the compiler with `make -C deflang-c install`, as
+[its README](https://github.com/Pedram-A-Keyvani/deflang-c#install) says. A program without a `libraries.toml` is a program of the compiler. To use
+another compiler, set `def-lang.deflang` to its full path.
 
 ## With the compiler
 
