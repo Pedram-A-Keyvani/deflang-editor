@@ -66,11 +66,12 @@ anything. To use another compiler, set `def-lang.deflang` to its full path.
   ```
 
 - **Hover in a library file** also explains `use` lines, the flags and arguments of a
-  definition, `words` and `on … in c` lines, and the names in C bodies, such as `dl_compare`.
+  definition, `words` and `hook` lines, the facts a def-lang hook sets (`WORD["level"] is LEVEL`),
+  and the names in C bodies, such as `dl_compare`.
 - **Underlines** show a pattern: its own words solid, what fills it dotted.
 - **Only what the file sees**: the extension asks `deflang words` which words the file's lines
   are read with, and `deflang read` how they are grouped. This needs a saved file in a trusted
-  workspace, because asking loads the file and runs the C of its libraries' hooks.
+  workspace, because asking loads the file and runs its libraries' hooks.
 - **Packages**: the extension reads the app's `package.txt` and `package.sum` itself, so `use`
   lines, hover and Ctrl+click reach the libraries of the packages the app lists
   (`use lib/math`), and a package's own files see what its own `package.txt` lists.

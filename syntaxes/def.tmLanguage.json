@@ -130,6 +130,12 @@
           "include": "#on-line"
         },
         {
+          "include": "#named-hook-line"
+        },
+        {
+          "include": "#words-line"
+        },
+        {
           "include": "#entry-does-python"
         },
         {
@@ -236,6 +242,47 @@
           ]
         }
       ]
+    },
+    "named-hook-line": {
+      "name": "meta.hook.named.def",
+      "begin": "^(\\s+)(hook)\\s+(define|body|line)\\s+([A-Z][A-Za-z0-9_]*)\\s*$",
+      "beginCaptures": {
+        "2": {
+          "name": "storage.type.def.def"
+        },
+        "3": {
+          "name": "keyword.control.def"
+        },
+        "4": {
+          "name": "variable.parameter.def"
+        }
+      },
+      "end": "^(?=\\1\\S|\\S)",
+      "patterns": [
+        {
+          "include": "#expression"
+        }
+      ]
+    },
+    "words-line": {
+      "match": "^(\\s+)(words)\\s+(.*)$",
+      "captures": {
+        "2": {
+          "name": "storage.type.def.def"
+        },
+        "3": {
+          "patterns": [
+            {
+              "name": "variable.parameter.def",
+              "match": "\\b[A-Z][A-Z0-9_]*\\b"
+            },
+            {
+              "name": "entity.name.function.def",
+              "match": "[^\\sA-Z][\\w.]*"
+            }
+          ]
+        }
+      }
     },
     "entry-does-python": {
       "name": "meta.entry.does.python.def",

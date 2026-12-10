@@ -11,9 +11,23 @@ const ARGUMENT = /^(A\d*|[A-Z][A-Z0-9_]+|[B-Z])$/;
 const HEADER = /^((?:(?:beside|naming|looser|tighter)\s+)*)(def|machine|kernel\s+(?:set|choose|each|repeat|while))(\[(?:[^\[\]]|\[[^\]]*\])*\])?\s+(.+?)\s*$/;
 
 const HOOKS = {
-  define: 'Runs when a word is defined with this entry, before its body is read. `self->word` is the word being made.',
-  body: 'Runs to read the body of a word: the lines under its header, in `self->word->line->below`.',
-  line: 'Runs for a line that is this statement. `self->line` is that line; set `self->declined` to leave it to be read as any other.',
+  define: 'runs when a word is made with this entry, before its phrase is read. A language first, then the modifiers in front of it from the left, then a flag.',
+  body: 'runs when the lines below a word are known. Only a language has it.',
+  line: 'runs when a line that is this statement is read. Only a statement has it.',
+};
+// What a def-lang hook can say of the word it makes (`hook define WORD`) or of a statement's line
+// (`hook line LINE`): `WORD["FACT"] is VALUE`, as ENTRIES.md of deflang-lib has it.
+const FACTS = {
+  level: 'how tightly the word binds, a number: a lower level is read first, as `[level 2]` says.',
+  naming: 'true: the word takes a name, not a value, in its first place (`give weight`), and sets it.',
+  blocks: 'true: the word runs the lines below it, or what follows the colon.',
+  leftward: 'true: the word is read from the right, so `a - b - c` is `(a - b) - c`.',
+  does: 'what makes the word: `def` (def-lang), `c` (C), or a form the compiler works out itself: `set`, `choose`, `each`, `repeat` or `while`.',
+  reads: 'what the lines below the header are: `nothing`, `words` (def-lang) or `versions` (`given` lines, each with its C).',
+  literal: 'words in capitals that are part of the phrase: `add "NAMES" to WORD["literal"]`.',
+  'one for each': 'the line once for each item, with NAMES written as that item: `"NAMES in [a b, c d]"`, as `[for ...]` says.',
+  'shared c': 'true: the lines below the statement are C that every word of the library shares.',
+  shares: 'true: `NAME is VALUE` after the statement makes a name that the words share.',
 };
 
 function wordUnder(text, column) {
@@ -46,6 +60,36 @@ function cAt(index, n) {
   if (/^hook\s+(define|body|line)$/.test(opener)) return { kind: 'hook', header };
   const parsed = HEADER.exec(top);
   return parsed && parsed[2] === 'machine' && /^given\b/.test(opener) ? { kind: 'word', header, given: over } : null;
+}
+
+// The name of a def-lang hook: the word it makes, or the statement's line.
+const hookName = (moment, name) => moment === 'line'
+  ? `**${name}**: the line of this statement. \`${name}["shared c"] is true\` or \`${name}["shares"] is true\` says what the compiler does with it.`
+  : `**${name}**: the word being made. \`${name}["FACT"] is VALUE\` sets one of its facts: ${Object.keys(FACTS).filter(f => !['shared c', 'shares'].includes(f)).map(f => '`' + f + '`').join(', ')}.`;
+
+// A fact a def-lang hook sets: `WORD["does"] is "def"`, `add "NAMES" to WORD["literal"]`; null elsewhere.
+function factAt(index, n, line, column) {
+  let over = n - 1;
+  const indent = /^\s*/.exec(line)[0].length;
+  while (over >= 0 && !(index.lines[over].trim() && /^\s*/.exec(index.lines[over])[0].length < indent)) over--;
+  const hook = over >= 0 && /^\s+hook\s+(define|body|line)\s+([A-Z][A-Za-z0-9_]*)\s*$/.exec(index.lines[over]);
+  if (!hook) return null;
+  for (const m of line.matchAll(new RegExp('\\b' + hook[2] + '\\["([^"]+)"\\]', 'g'))) {
+    if (column < m.index || column >= m.index + m[0].length) continue;
+    const said = FACTS[m[1]];
+    return { markdown: said ? `**${m[1]}**: ${said}` : `**${m[1]}**: not a fact the compiler knows. A hook that sets it runs while compiling, so its file needs \`use kernel\`.`, start: m.index, end: m.index + m[0].length };
+  }
+  if (column >= line.indexOf(hook[2]) && line.slice(column).startsWith(hook[2])) return { markdown: hookName(hook[1], hook[2]) };
+  // a name of `words`: what it took is written in its place, in a text too
+  let words = over - 1;
+  while (words >= 0 && /^\s/.test(index.lines[words]) && !/^\s+words\s/.test(index.lines[words])) words--;
+  const taken = words >= 0 && /^\s+words\s+(.+?)\s*$/.exec(index.lines[words]);
+  if (!taken) return null;
+  for (const m of line.matchAll(/[A-Z][A-Z0-9_]*/g)) {
+    if (column < m.index || column >= m.index + m[0].length || m[0] === hook[2] || !taken[1].split(/\s+/).includes(m[0])) continue;
+    return { markdown: `**${m[0]}**: what \`${m[0]}\` took in \`words ${taken[1]}\`, written in here, in a text too.`, start: m.index, end: m.index + m[0].length, target: { file: index.file, line: words } };
+  }
+  return null;
 }
 
 // What a definition header says: its phrase, arguments, and `for NAME in [...]` families.
@@ -267,6 +311,7 @@ const LINES = [
   [/^(use)\s+(\w+)\s+(from)\s+(\S+)\s*$/d, 'SDSD'],
   [/^(use)\s+(\S+)\s*$/d, 'SD'],
   [/^\s+(hook)\s+(define|body|line)\s*$/d, 'SS'],
+  [/^\s+(hook)\s+(define|body|line)\s+([A-Z][A-Za-z0-9_]*)\s*$/d, 'SSD'],
   [/^\s+(words)\s+(.+?)\s*$/d, 'SD'],
   [/^\s*(shared)\s+(?!is\b)(\w+)\s+(is)\s+(.+?)\s*$/d, 'SDSV'],
   [/^(language|flag|modifier|statement)\s+(.+?)\s*$/d, 'SD'],
@@ -278,13 +323,13 @@ function shapeAt(index, n, column) {
   if (line === undefined || lib.isComment(index, n) || cAt(index, n)) return null;
   const on = ([start, end]) => start <= column && column < end;
   const shape = (parts, values = []) => parts.solid.some(on) || parts.dotted.some(span => !values.includes(span) && on(span)) ? parts : null;
-  // what follows `words` is a pattern inside the pattern: `for ... in ...`, filled by A0 and A1
+  // what follows `words` is a pattern inside the pattern: `for NAMES in ITEMS`, filled by NAMES and ITEMS
   const taken = /^(\s+words\s+)(.+?)\s*$/.exec(line);
   if (taken && column >= taken[1].length) {
     const inner = { solid: [], dotted: [] };
     for (const m of taken[2].matchAll(/\S+/g)) {
       const from = taken[1].length + m.index;
-      inner[/^A\d+$/.test(m[0]) ? 'dotted' : 'solid'].push([from, from + m[0].length]);
+      inner[ARGUMENT.test(m[0]) ? 'dotted' : 'solid'].push([from, from + m[0].length]);
     }
     return shape(inner);
   }
@@ -350,7 +395,10 @@ function wordsAt(index, n, column, all, headers) {
     return { ...found, start, end, solid: dotted ? [] : [[start, end]], dotted: dotted ? [[start, end]] : [] };
   };
   if (c) return hit && !quoted && !(comment >= 0 && column >= comment) && answer(cName(index, n, hit, c, all, headers)) || { c: true };
-  if (!hit || quoted || comment >= 0 && column >= comment) return null;
+  if (!hit || comment >= 0 && column >= comment) return null;
+  const fact = /^\s/.test(line) && factAt(index, n, line, column);
+  if (fact) return answer(fact, hit);
+  if (quoted) return null;
   const { word, start } = hit;
 
   if (/^use\s/.test(line)) return answer(useLine(index, n, hit, all));
@@ -383,14 +431,17 @@ function wordsAt(index, n, column, all, headers) {
   }
   const indent = /^\s*/.exec(line)[0].length;
   if (indent && /^\s+(words|hook)\s/.test(line) && /^(language|modifier|statement|flag)\b/.test(index.lines[headerAbove(index, n)] || '')) {
-    const on = /^\s+hook\s+(define|body|line)\s*$/.exec(line);
+    const on = /^\s+hook\s+(define|body|line)(?:\s+([A-Z][A-Za-z0-9_]*))?\s*$/.exec(line);
     if (on) {
-      const said = start === line.indexOf(on[1], indent + 5) ? `**${word}**: ${HOOKS[word]}`
-        : '**hook MOMENT**: the C below runs while compiling, at that moment: `define`, `body` or `line`.';
-      return answer({ markdown: said });
+      const named = on[2] && start === line.lastIndexOf(on[2]);
+      const said = named ? hookName(on[1], on[2])
+        : start === line.indexOf(on[1], indent + 5) ? `**${word}**: ${HOOKS[word][0].toUpperCase()}${HOOKS[word].slice(1)}`
+        : on[2] ? `**hook ${on[1]} ${on[2]}**: ${HOOKS[on[1]]} The def-lang below sets facts the compiler acts on, like \`${on[2]}["level"] is 2\`.`
+        : `**hook ${on[1]}**: ${HOOKS[on[1]]} The C below runs while compiling, as the body of \`void hook(Hook *self)\`.`;
+      return answer({ markdown: said }, hit, named);
     }
-    if (word === 'words' && start === indent) return answer({ markdown: '**words**: what this entry takes after its name. A0, A1, ... are handed to its hooks in `self->args`.' });
-    if (ARGUMENT.test(word)) return answer({ markdown: `**${word}**: handed to the hooks as \`self->args[${word.slice(1) || 0}]\`.` }, hit, true);
+    if (word === 'words' && start === indent) return answer({ markdown: '**words**: how this entry is written after its name. Each name in capitals takes the words in its place, and the hooks use it by that name.' });
+    if (ARGUMENT.test(word)) return answer({ markdown: `**${word}**: takes the words written in its place, up to the next word of the pattern. A def-lang hook writes them where it says \`${word}\`; C has them in \`self->args\`.` }, hit, true);
     return answer({ markdown: `**${word}**: written as it is.` });
   }
   if (indent) { // an argument in the body of a word

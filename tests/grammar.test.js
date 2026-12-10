@@ -87,3 +87,15 @@ test('machine words, with flags in brackets, open C bodies too', () => {
     assert.ok(machine.test(line), line);
   assert.equal(grammar.repository['machine-def'].patterns[1].patterns[0].include, 'source.c');
 });
+
+test('a hook with a name is def-lang, one without is C', () => {
+  const named = new RegExp(grammar.repository['named-hook-line'].begin);
+  const c = new RegExp(grammar.repository['on-line'].begin);
+  for (const line of ['    hook define WORD', '    hook line LINE', '    hook body BODY']) {
+    assert.ok(named.test(line), line);
+    assert.ok(!c.test(line), line);
+  }
+  assert.ok(c.test('    hook define') && !named.test('    hook define'));
+  assert.deepEqual(grammar.repository['named-hook-line'].patterns, [{ include: '#expression' }]);
+  assert.ok(new RegExp(grammar.repository['words-line'].match).test('    words for NAMES in ITEMS'));
+});

@@ -110,6 +110,29 @@ ON_RULE = {
                   "patterns": [{"include": "source.c"}]}],
 }
 
+# hook MOMENT NAME: def-lang below that sets facts of NAME, like `WORD["level"] is LEVEL`
+NAMED_HOOK_RULE = {
+    "name": "meta.hook.named.def",
+    "begin": r"^(\s+)(hook)\s+(define|body|line)\s+([A-Z][A-Za-z0-9_]*)\s*$",
+    "beginCaptures": {
+        "2": {"name": "storage.type.def.def"},
+        "3": {"name": "keyword.control.def"},
+        "4": {"name": "variable.parameter.def"},
+    },
+    "end": r"^(?=\1\S|\S)",
+    "patterns": [{"include": "#expression"}],
+}
+
+# words PATTERN: its names in capitals take the words in their places
+WORDS_RULE = {
+    "match": r"^(\s+)(words)\s+(.*)$",
+    "captures": {
+        "2": {"name": "storage.type.def.def"},
+        "3": {"patterns": [{"name": "variable.parameter.def", "match": r"\b[A-Z][A-Z0-9_]*\b"},
+                           {"name": "entity.name.function.def", "match": r"[^\sA-Z][\w.]*"}]},
+    },
+}
+
 
 def entry_does_rule(name, scope):
     """does in NAME under an entry: the deeper lines are written in NAME."""
@@ -158,12 +181,16 @@ grammar = {
             "end": r"^(?=\S)",
             "patterns": [
                 {"include": "#on-line"},
+                {"include": "#named-hook-line"},
+                {"include": "#words-line"},
                 *[{"include": f"#entry-does-{name}"} for name in LANGUAGES],
                 *[{"include": f"#hook-{name}-line"} for name in LANGUAGES],
                 {"include": "#language-fields"},
             ],
         },
         "on-line": ON_RULE,
+        "named-hook-line": NAMED_HOOK_RULE,
+        "words-line": WORDS_RULE,
         **{f"entry-does-{name}": entry_does_rule(name, scope)
            for name, (scope, _) in LANGUAGES.items()},
         **{f"{name}-def": body_rule(name, scope) for name, (scope, _) in LANGUAGES.items()},

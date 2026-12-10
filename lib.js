@@ -11,7 +11,8 @@ const LANGUAGE_LINE = /^language[ \t]+(\w+(?:[ \t]+\w+)*)[ \t]*$/;
 // Fields of an entry (a `language`, `flag`, `modifier` or `statement`). `does` and
 // `hook` can hold a body in another language, like a def's line can.
 const ENTRY_FIELD = /^(does|hook|words|editor|adapter|reading|replaces)\b/;
-const ON_FIELD = /^hook\s+(define|body|line)\s*$/; // `hook define`: the C of a hook, below
+// `hook define`: the C of a hook, below; `hook define WORD`: def-lang below, that sets facts of WORD
+const ON_FIELD = /^hook\s+(define|body|line)(?:\s+([A-Z][A-Za-z0-9_]*))?\s*$/;
 const DOES_FIELD = /^does\s+in\s+(\w+)(?:\[[^\]]*\])?\s*$/;
 const HOOK_FIELD = /^hook\s+(\w+)\s+(\w+)\s+in\s+(\w+)(?:\[[^\]]*\])?\s*$/;
 const ENTRY_LINE = /^(language|flag|modifier|statement)[ \t]+(\w+(?:[ \t]+\w+)*)[ \t]*$/;
@@ -220,7 +221,7 @@ function indexText(file, text, languages = languageNames([text])) {
         const does = DOES_FIELD.exec(text);
         const hook = HOOK_FIELD.exec(text);
         const on = ON_FIELD.exec(text);
-        const language = does ? does[1] : hook ? hook[3] : on ? 'c' : null;
+        const language = does ? does[1] : hook ? hook[3] : on ? (on[2] ? 'def' : 'c') : null;
         inPython = language !== null && language !== 'def';
         inHtml = language === 'html' ? number : null;
         entryBody = language === null ? null : {

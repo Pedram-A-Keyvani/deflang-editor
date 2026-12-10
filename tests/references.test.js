@@ -161,15 +161,27 @@ test('the words a library declares are found from where they are written', { ski
   assert.match(lib.entryDescription(indexes.find(i => i.file.endsWith('statements/cshared.def')), at('cshared', 'cshared').entry.line), /every word of the library shares/);
 });
 
-test('the C of an entry hook is not read as def-lang', { skip: !fs.existsSync(path.join(__dirname, '../../deflang-lib/languages/def.def')) }, () => {
+test('the C of an entry hook is not read as def-lang, and a named hook is', () => {
+  const text = [
+    'flag level', '    words level LEVEL', '    hook define WORD', '        WORD["level"] is LEVEL',
+    'flag old', '    hook define', '        self->word->level = 2;',
+    'statement cshared', '    hook line LINE', '        LINE["shared c"] is true', '',
+  ].join('\n');
+  const index = lib.indexText('/x/flags.def', text, lib.languageNames([text]));
+  assert.ok(!index.pythonLines.has(3), 'hook define WORD: def-lang');
+  assert.ok(index.pythonLines.has(6), 'hook define: C');
+  assert.ok(!index.pythonLines.has(9), 'hook line LINE: def-lang');
+});
+
+test('the hooks of deflang-lib are def-lang', { skip: !fs.existsSync(path.join(__dirname, '../../deflang-lib/languages/def.def')) }, () => {
   let checked = 0;
   const folders = ['languages', 'modifiers', 'statements', 'flags'].map(name => path.join(__dirname, '../../deflang-lib', name));
   for (const file of lib.libraryFiles(path.join(__dirname, '../../deflang-lib')).filter(f => folders.includes(path.dirname(f)))) {
     const text = fs.readFileSync(file, 'utf8');
     const index = lib.indexText(file, text, lib.languageNames([text]));
-    text.split('\n').forEach((line, n) => { if (/^ {8}\S/.test(line)) { assert.ok(index.pythonLines.has(n), `${file} line ${n + 1} is C`); checked++; } });
+    text.split('\n').forEach((line, n) => { if (/^ {8}\S/.test(line)) { assert.ok(!index.pythonLines.has(n), `${file} line ${n + 1} is def-lang`); checked++; } });
   }
-  assert.ok(checked > 30, `only ${checked} lines checked`);
+  assert.ok(checked > 15, `only ${checked} lines checked`);
 });
 
 test('`use` finds the libraries of the packages an app lists', () => {
