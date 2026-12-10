@@ -214,6 +214,15 @@ grammar = {
                 },
                 {"name": "meta.embedded.block.c", "begin": r"^(?= {8}|\t\t)", "end": r"^(?! {8}|\t\t|\s*$)",
                  "patterns": [{"include": "source.c"}]},
+                # answers int or float, answers and, answers + : what the compiler may work out itself
+                {
+                    "match": r"^( {4}|\t)(answers)\b(.*)$",
+                    "captures": {"2": {"name": "keyword.control.def"}, "3": {"patterns": [
+                        {"include": "#kinds"},
+                        {"name": "keyword.operator.def", "match": r"[+-]|\b(?:and|not)\b"},
+                        {"name": "variable.parameter.def", "match": r"\b[A-Z][A-Z0-9_]*\b"},
+                    ]}},
+                },
             ],
         },
         # C that the words of a library share

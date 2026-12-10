@@ -99,3 +99,9 @@ test('a hook with a name is def-lang, one without is C', () => {
   assert.deepEqual(grammar.repository['named-hook-line'].patterns, [{ include: '#expression' }]);
   assert.ok(new RegExp(grammar.repository['words-line'].match).test('    words for NAMES in ITEMS'));
 });
+
+test('an answers line under a machine is coloured', () => {
+  const answers = grammar.repository['machine-def'].patterns.find(p => p.match && p.match.includes('answers'));
+  assert.ok(answers);
+  for (const line of ['    answers int or float', '    answers and', '    answers +', '    answers SIGN']) assert.ok(new RegExp(answers.match).test(line), line);
+});

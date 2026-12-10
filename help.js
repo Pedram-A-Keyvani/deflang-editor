@@ -62,6 +62,29 @@ function cAt(index, n) {
   return parsed && parsed[2] === 'machine' && /^given\b/.test(opener) ? { kind: 'word', header, given: over } : null;
 }
 
+// What an `answers` line under a `machine` tells the compiler: the word under the cursor, read
+// through a `[for NAME in ...]` family (`answers SIGN` is `answers +` and `answers -`).
+const ANSWERS = {
+  kinds: 'true exactly when its argument is one of these kinds; where the compiler knows the kinds, only the part of `X if QUESTION otherwise Y` that is chosen is in the app.',
+  and: 'it joins two such questions: true when both are; the compiler answers it when it can answer them.',
+  or: 'it joins two such questions: true when either is; the compiler answers it when it can answer them.',
+  not: 'it turns such a question: true when it is false.',
+  '+': "for two whole numbers it is C's `+` with a check for overflow. Where both are sure to be small (a number written in the line, or a count that only steps by one), the compiler writes C's own `+` with no check, and GCC can run a loop several bytes at a time.",
+  '-': "for two whole numbers it is C's `-` with a check for overflow. Where both are sure to be small (a number written in the line, or a count that only steps by one), the compiler writes C's own `-` with no check, and GCC can run a loop several bytes at a time.",
+};
+function answersHelp(index, n, line, hit) {
+  const said = line.trim().replace(/^answers\s+/, '');
+  let top = n;
+  while (top > 0 && /^\s/.test(index.lines[top])) top--;
+  const header = headerOf(index.lines[top]) || { names: [], items: [] };
+  const meant = header.names.includes(said) ? valuesOf(header, said) : [said];
+  const one = word => ANSWERS[word] ? `\`answers ${word}\`: ${ANSWERS[word]}` : KINDS_ANSWERED.test(said) ? `\`answers ${said}\`: ${ANSWERS.kinds}` : null;
+  const told = [...new Set(meant.map(one).filter(Boolean))];
+  if (hit && hit.word !== 'answers' && told.length) return { markdown: (header.names.includes(said) ? `**${said}** stands for ${meant.map(v => '`' + v + '`').join(', ')}.\n\n` : '') + told.join('\n\n') };
+  return { markdown: '**answers**: what the compiler may work out about this word itself. `answers int or float`: a question about the kind of its argument; `answers and`, `or`, `not`: it joins or turns such questions; `answers +`, `answers -`: for whole numbers it is C\'s `+` or `-`.' + (told.length ? '\n\n' + told.join('\n\n') : '') };
+}
+const KINDS_ANSWERED = /^(nothing|bool|int|float|text|list|table)(\s+or\s+(nothing|bool|int|float|text|list|table))*$/;
+
 // The name of a def-lang hook: the word it makes, or the statement's line.
 const hookName = (moment, name) => moment === 'line'
   ? `**${name}**: the line of this statement. \`${name}["shared c"] is true\` or \`${name}["shares"] is true\` says what the compiler does with it.`
@@ -395,6 +418,9 @@ function wordsAt(index, n, column, all, headers) {
     return { ...found, start, end, solid: dotted ? [] : [[start, end]], dotted: dotted ? [[start, end]] : [] };
   };
   if (c) return hit && !quoted && !(comment >= 0 && column >= comment) && answer(cName(index, n, hit, c, all, headers)) || { c: true };
+  const sign = /^(\s+answers\s+)([+-])\s*$/.exec(line);
+  if (sign && column >= sign[1].length && column <= sign[1].length + 1)
+    return answer({ ...answersHelp(index, n, line, { word: sign[2] }), start: sign[1].length, end: sign[1].length + 1 }, { start: sign[1].length, end: sign[1].length + 1 });
   if (!hit || comment >= 0 && column >= comment) return null;
   const fact = /^\s/.test(line) && factAt(index, n, line, column);
   if (fact) return answer(fact, hit);
@@ -404,7 +430,7 @@ function wordsAt(index, n, column, all, headers) {
   if (/^use\s/.test(line)) return answer(useLine(index, n, hit, all));
 
   // `answers ...` under a `machine`: what the compiler may work out about the question
-  if (/^\s+answers\s/.test(line)) return answer({ markdown: '**answers**: lets the compiler answer while compiling, when it knows the kinds. `answers int or float`: true exactly when A0 is one of those; `answers and`, `or`, `not`: it joins or turns such questions.' });
+  if (/^\s+answers\s/.test(line)) return answer(answersHelp(index, n, line, hit));
   // the kernel's tables, under the name the file's `use kernel` gives it
   const kernel = index.lines.map(l => /^use\s+kernel(?:\s+as\s+(\w+))?\s*$/.exec(l)).find(Boolean);
   if (kernel && word === (kernel[1] || 'kernel') && line[hit.end] === '[') return answer({ markdown: `**${word}**: the kernel's tables, such as \`${word}["units"]["km"]\`. The name comes from this file's \`use kernel\`.` });

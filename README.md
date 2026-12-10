@@ -67,7 +67,8 @@ anything. To use another compiler, set `def-lang.deflang` to its full path.
 
 - **Hover in a library file** also explains `use` lines, the flags and arguments of a
   definition, `words` and `hook` lines, the facts a def-lang hook sets (`WORD["level"] is LEVEL`),
-  and the names in C bodies, such as `dl_compare`.
+  `answers` lines (`answers int or float`, `answers +`, read through `[for SIGN in ...]`), and the
+  names in C bodies, such as `dl_compare` or the macro `dl_overflows`.
 - **Underlines** show a pattern: its own words solid, what fills it dotted.
 - **Only what the file sees**: the extension asks `deflang words` which words the file's lines
   are read with, and `deflang read` how they are grouped. This needs a saved file in a trusted

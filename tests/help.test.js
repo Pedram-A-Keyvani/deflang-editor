@@ -108,3 +108,13 @@ test('each form of the kernel is its own definition', () => {
   assert.strictEqual(help.cardOf(i, hit.line, hit.pattern).title, 'NAME is VALUE');
   assert.strictEqual(lib.descriptionOf(i, hit.line), 'names');
 });
+
+test('an answers line says what the compiler works out', () => {
+  const i = lib.indexText('/nowhere/g.def', 'machine[level 3, for SIGN CHECK in [+ add, - sub]] A SIGN B\n    answers SIGN\n    given int, int, gives int\n        return A SIGN B;\nmachine A plus B\n    answers +\n    given int, int, gives int\n        return A + B;\nmachine VALUE is a number\n    answers int or float\n    given value, gives bool\n        return 1;');
+  const on = (line, column) => help.explainAt(i, line, column, [i]);
+  const sign = on(1, i.lines[1].indexOf('SIGN'));
+  assert.match(sign.markdown, /\*\*SIGN\*\* stands for `\+`, `-`[\s\S]*`answers \+`: for two whole numbers it is C's `\+`[\s\S]*`answers -`/);
+  assert.match(on(5, i.lines[5].indexOf('+')).markdown, /^`answers \+`: [\s\S]*no check/);
+  assert.match(on(9, i.lines[9].indexOf('float')).markdown, /`answers int or float`: true exactly when its argument/);
+  assert.match(on(9, i.lines[9].indexOf('answers')).markdown, /\*\*answers\*\*: what the compiler may work out/);
+});

@@ -2129,6 +2129,29 @@
               "include": "source.c"
             }
           ]
+        },
+        {
+          "match": "^( {4}|\\t)(answers)\\b(.*)$",
+          "captures": {
+            "2": {
+              "name": "keyword.control.def"
+            },
+            "3": {
+              "patterns": [
+                {
+                  "include": "#kinds"
+                },
+                {
+                  "name": "keyword.operator.def",
+                  "match": "[+-]|\\b(?:and|not)\\b"
+                },
+                {
+                  "name": "variable.parameter.def",
+                  "match": "\\b[A-Z][A-Z0-9_]*\\b"
+                }
+              ]
+            }
+          }
         }
       ]
     },
@@ -2530,6 +2553,29 @@
               "include": "source.c"
             }
           ]
+        },
+        {
+          "match": "^( {4}|\\t)(answers)\\b(.*)$",
+          "captures": {
+            "2": {
+              "name": "keyword.control.def"
+            },
+            "3": {
+              "patterns": [
+                {
+                  "include": "#kinds"
+                },
+                {
+                  "name": "keyword.operator.def",
+                  "match": "[+-]|\\b(?:and|not)\\b"
+                },
+                {
+                  "name": "variable.parameter.def",
+                  "match": "\\b[A-Z][A-Z0-9_]*\\b"
+                }
+              ]
+            }
+          }
         }
       ]
     }
