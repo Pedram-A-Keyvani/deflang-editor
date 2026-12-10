@@ -1,5 +1,5 @@
 """Packs this folder into def-lang-<version>.vsix without Node or vsce. The extension
-uses your own def-lang interpreter (setting def-lang.folder), so neither it nor any
+uses your own deflang compiler (setting def-lang.deflang), so neither it nor any
 library is inside.
 Install it with:  code --install-extension def-lang-<version>.vsix"""
 import json

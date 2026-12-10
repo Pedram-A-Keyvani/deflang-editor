@@ -7,7 +7,7 @@ def-lang in VS Code, for `.def` programs and libraries. It works with the compil
 
 Download the latest `.vsix` from
 [Releases](https://github.com/Pedram-A-Keyvani/deflang-editor/releases), or build one
-([CONTRIBUTING.md](CONTRIBUTING.md)). Install it from a terminal:
+([below](#build-a-vsix)). Install it from a terminal:
 
 ```console
 code --install-extension def-lang-VERSION.vsix
@@ -17,6 +17,28 @@ Or use VS Code: open Extensions, choose **… → Install from VSIX…**, select
 then reload the window with **Developer: Reload Window** from the Command Palette.
 
 A newer `.vsix` installs over the old one the same way.
+
+### Build a .vsix
+
+You need git and Python 3, nothing else: no Node.js, npm or `vsce`.
+
+```console
+git clone https://github.com/Pedram-A-Keyvani/deflang-editor
+```
+
+```console
+cd deflang-editor
+```
+
+```console
+python3 build_vsix.py
+```
+
+It writes `def-lang-VERSION.vsix` in the same folder, with the version from `package.json`
+(`def-lang-0.72.0.vsix`), and says which file it wrote. Install it as above. To build a newer
+one later, run `git pull` first, then `python3 build_vsix.py` again.
+
+To change the extension itself, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Updates
 

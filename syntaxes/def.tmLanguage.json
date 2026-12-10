@@ -2178,7 +2178,7 @@
       ]
     },
     "kernel-line": {
-      "match": "^(kernel)\\s+(set|choose|each|repeat|while)(\\[[^\\]]*\\])?\\s+(.*)$",
+      "match": "^(kernel)\\s+(set|choose|each|repeat|while|rule)(\\[[^\\]]*\\])?\\s+(.*)$",
       "captures": {
         "1": {
           "name": "storage.type.def.def"
@@ -2462,7 +2462,7 @@
         },
         {
           "name": "keyword.control.loop.def",
-          "match": "\\b(?:repeat|times|while|for\\s+each|in|if|otherwise)\\b"
+          "match": "\\b(?:repeat|times|while|for\\s+each|in|if|otherwise|when)\\b"
         },
         {
           "name": "keyword.other.operator.def",

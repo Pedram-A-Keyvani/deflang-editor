@@ -8,7 +8,7 @@ const lib = require('./lib');
 const NAME = /[A-Za-z_][A-Za-z_0-9]*|\d+(?:\.\d+)?/g;
 const ARGUMENT = /^(A\d*|[A-Z][A-Z0-9_]+|[B-Z])$/;
 // `beside naming machine[flags] phrase`, `language[flags] phrase`, `kernel set phrase`
-const HEADER = /^((?:(?:beside|naming|looser|tighter)\s+)*)(def|machine|kernel\s+(?:set|choose|each|repeat|while))(\[(?:[^\[\]]|\[[^\]]*\])*\])?\s+(.+?)\s*$/;
+const HEADER = /^((?:(?:beside|naming|looser|tighter)\s+)*)(def|machine|kernel\s+(?:set|choose|each|repeat|while|rule))(\[(?:[^\[\]]|\[[^\]]*\])*\])?\s+(.+?)\s*$/;
 
 const HOOKS = {
   define: 'runs when a word is made with this entry, before its phrase is read. A language first, then the modifiers in front of it from the left, then a flag.',
@@ -22,7 +22,7 @@ const FACTS = {
   naming: 'true: the word takes a name, not a value, in its first place (`give weight`), and sets it.',
   blocks: 'true: the word runs the lines below it, or what follows the colon.',
   leftward: 'true: the word is read from the right, so `a - b - c` is `(a - b) - c`.',
-  does: 'what makes the word: `def` (def-lang), `c` (C), or a form the compiler works out itself: `set`, `choose`, `each`, `repeat` or `while`.',
+  does: 'what makes the word: `def` (def-lang), `c` (C), or a form the compiler works out itself: `set`, `choose`, `each`, `repeat`, `while` or `rule`.',
   reads: 'what the lines below the header are: `nothing`, `words` (def-lang) or `versions` (`given` lines, each with its C).',
   literal: 'words in capitals that are part of the phrase: `add "NAMES" to WORD["literal"]`.',
   'one for each': 'the line once for each item, with NAMES written as that item: `"NAMES in [a b, c d]"`, as `[for ...]` says.',

@@ -236,7 +236,7 @@ grammar = {
         },
         # kernel set A0 is A1: what the compiler does itself, with the phrase that asks for it
         "kernel-line": {
-            "match": r"^(kernel)\s+(set|choose|each|repeat|while)(\[[^\]]*\])?\s+(.*)$",
+            "match": r"^(kernel)\s+(set|choose|each|repeat|while|rule)(\[[^\]]*\])?\s+(.*)$",
             "captures": {
                 "1": {"name": "storage.type.def.def"},
                 "2": {"name": "keyword.control.def"},
@@ -371,7 +371,7 @@ grammar = {
                 },
                 {"name": "variable.parameter.def", "match": r"\bA\d+\b"},
                 {"name": "keyword.control.question.def", "match": r"\?"},
-                {"name": "keyword.control.loop.def", "match": words(["repeat", "times", "while", "for each", "in", "if", "otherwise"])},
+                {"name": "keyword.control.loop.def", "match": words(["repeat", "times", "while", "for each", "in", "if", "otherwise", "when"])},
                 {"name": "keyword.other.operator.def", "match": words(OPERATOR_WORDS)},
                 {"name": "keyword.other.logical.def", "match": words(["both", "and", "either", "or", "not"])},
                 {"name": "keyword.control.means.def", "match": words(["means"])},

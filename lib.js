@@ -49,7 +49,7 @@ function addFlag(flags, text) {
 function parseDefinitionLine(text, languages) {
   // `kernel each for each A0 in A1 : A2` gives the phrase `for each A0 in A1 : A2` to what the compiler does itself
   const modifiers = languages.modifiers ? new RegExp('^(?:(?:' + [...languages.modifiers].map(escapeRegex).join('|') + ')\\s+)*') : MODIFIERS;
-  const line = text.slice(modifiers.exec(text)[0].length).replace(/^kernel\s+(?:set|choose|each|repeat|while)(?=[\s\[])/, 'def');
+  const line = text.slice(modifiers.exec(text)[0].length).replace(/^kernel\s+(?:set|choose|each|repeat|while|rule)(?=[\s\[])/, 'def');
   const known = new Set(['def', 'machine', ...languages]);
   const names = [...known].sort((a, b) => b.length - a.length);
   const start = new RegExp('^(' + names.map(escapeRegex).join('|') + ')(?=[\\s\\[])').exec(line);
@@ -265,7 +265,7 @@ function indexText(file, text, languages = languageNames([text])) {
       // a body in another language (Python, HTML, ...): no def-lang phrases or variables in it
       inPython = language !== 'def';
       // a form of the kernel has no body, so it never shares one with the line above or below
-      const form = /^(?:\w+\s+)*?kernel\s+(?:set|choose|each|repeat|while)\b/.test(line);
+      const form = /^(?:\w+\s+)*?kernel\s+(?:set|choose|each|repeat|while|rule)\b/.test(line);
       if (form) group = null;
       if (group === null) { group = number; sequence.push(['def', group]); }
       if (language === 'html') inHtml = group;
@@ -342,7 +342,7 @@ function findDefinitions(line, column, indexes) {
 
 // Words that are the language's own syntax; they keep their keyword colour.
 const SYNTAX_WORDS = new Set(['is', 'not', 'are', 'does', 'do', 'and', 'or', 'both', 'either', 'if', 'otherwise',
-  'repeat', 'times', 'while', 'for', 'each', 'in', 'means']);
+  'repeat', 'times', 'while', 'for', 'each', 'in', 'means', 'when']);
 const isSyntax = phrase => phrase.split(/\s+/).every(word => SYNTAX_WORDS.has(word) || !/[\p{L}\p{N}_]/u.test(word));
 
 // Every def phrase on a line, as [start, end]: fixed words of one def that sit next
@@ -1994,7 +1994,7 @@ const COMPILER_HELP = {
   machine: 'A word with a body in C. Under it, one `given KINDS, gives KIND` line for each kind of value it takes, and under that its C. The first version that fits runs.',
   naming: 'In front of a `machine`: A0 is the name of a variable. The word gets the name as a text, and the name gets what the word gives (`give weight`).',
   cshared: 'C that the words of this library share: helpers, includes, types.',
-  kernel: 'What the compiler does itself, because only part of a line may run or a name is set: `kernel set`, `choose`, `each`, `repeat` or `while`, then the phrase that asks for it.',
+  kernel: 'What the compiler does itself, because only part of a line may run, a name is set or a word ends: `kernel set`, `choose`, `each`, `repeat`, `while` or `rule`, then the phrase that asks for it.',
   use: '`use FILE`: the lines of this file are read with the words and entries of FILE, not with what FILE uses in turn.',
   given: 'The kinds of value this version of the word takes, one for each argument, in order. The first version whose kinds fit runs.',
   gives: 'The kind this version of the word gives back; `int or float` means it is one of those.',
@@ -2007,6 +2007,7 @@ const COMPILER_HELP = {
   each: '`kernel each`: the phrase that runs what follows the colon, or the lines below, once for each item.',
   repeat: '`kernel repeat`: the phrase that runs what follows the colon, or the lines below, a number of times.',
   while: '`kernel while`: the phrase that runs what follows the colon, or the lines below, as long as a question is true.',
+  rule: '`kernel rule`: the phrase of a rule, a line of its own in a word (`ACTION when QUESTION`): when the question is true, the action runs, its value is what the word gives, and the word ends there.',
   value: 'A value of any kind (C: `dl_value`).',
   int: 'A whole number (C: `int64_t`).',
   float: 'A number with a fraction (C: `double`).',
@@ -2018,7 +2019,7 @@ const COMPILER_HELP = {
   nothing: 'No value: after `given`, the word takes nothing; after `gives`, it gives nothing.',
 };
 const KIND_WORDS = new Set(['value', 'int', 'float', 'text', 'list', 'table', 'bool', 'range', 'nothing']);
-const KERNEL_FORMS = new Set(['set', 'choose', 'each', 'repeat', 'while']);
+const KERNEL_FORMS = new Set(['set', 'choose', 'each', 'repeat', 'while', 'rule']);
 // The compiler word under the cursor on a line of a library file, or null:
 // { word, start, end }. Definition words start a line (after beside and naming), `cshared`
 // is a line of its own, `given` lines and `for NAME in ...` lines are one level in,
