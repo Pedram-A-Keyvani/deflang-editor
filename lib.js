@@ -886,6 +886,22 @@ function packagesFor(file) {
   return all;
 }
 
+// The packages an app needs that are not installed, as "ADDRESS VERSION": those its package.txt
+// needs (unless replaced by a folder) and those its package.sum lists. `deflang install` fetches them.
+function missingPackages(app) {
+  const lines = readLines(path.join(app, 'package.txt')) || [];
+  const replaced = new Set(lines.filter(p => p[0] === 'replace' && p[2] === '=>').map(p => p[1]));
+  const wanted = lines.filter(p => p[0] === 'needs' && p[1] && p[2]).map(p => [p[1], p[2]]);
+  for (const p of readLines(path.join(app, 'package.sum')) || []) if (p[0] && p[1]) wanted.push([p[0], p[1]]);
+  const missing = [];
+  for (const [address, version] of wanted) {
+    const named = `${address} ${version}`;
+    if (replaced.has(address) || missing.includes(named)) continue;
+    if (!fs.existsSync(path.join(packageCache(), `${address}@${version}`))) missing.push(named);
+  }
+  return missing;
+}
+
 // ---- package.txt: its lines are `start FILE`, `needs ADDRESS VERSION as NAME` and `replace ADDRESS => FOLDER`
 const PACKAGE_HELP = {
   start: '**start FILE**: the file the app begins in. `deflang run` (with no program) runs it, and it can have any name. A package without a `start` line is a library: it has words but no program.',
@@ -2097,6 +2113,7 @@ function entryDescription(index, line) {
 }
 
 module.exports = {
+  missingPackages,
   entryWordAt, entryDescription,
   compilerLibraryFolders, parseWords, keepSeen, compilerFor, parseReading, readingAt,
   COMPILER_HELP, compilerWordAt,

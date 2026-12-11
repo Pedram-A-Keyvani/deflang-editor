@@ -35,7 +35,7 @@ python3 build_vsix.py
 ```
 
 It writes `def-lang-VERSION.vsix` in the same folder, with the version from `package.json`
-(`def-lang-0.73.0.vsix`), and says which file it wrote. Install it as above. To build a newer
+(`def-lang-0.74.0.vsix`), and says which file it wrote. Install it as above. To build a newer
 one later, run `git pull` first, then `python3 build_vsix.py` again.
 
 To change the extension itself, see [CONTRIBUTING.md](CONTRIBUTING.md).
@@ -68,7 +68,8 @@ anything. To use another compiler, set `def-lang.deflang` to its full path.
 ### Commands
 
 - **Run this program** (the ▶ button on a `.def` file): runs the app (the file its `package.txt` says it `start`s in) with
-  `deflang run` in a terminal.
+  `deflang run` in a terminal. If the app needs packages that are not installed yet, it offers
+  **Install and run**: `deflang install`, then `deflang run`.
 - **New app…**: `deflang new`, in a folder you choose.
 - **Add package…**: `deflang add`, for the app of the open file. Write the address, and
   `@VERSION` for another than the newest.

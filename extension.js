@@ -765,7 +765,13 @@ function registerCommands(context) {
         vscode.env.openExternal(vscode.Uri.parse('https://github.com/Pedram-A-Keyvani/deflang-c#install'));
       return;
     }
-    terminal(context, 'def-lang: ' + pathNode.basename(target), folder).sendText(`${deflangCommand(file)} run ${quote(target)}`);
+    // `deflang run` never fetches: packages the app needs and does not have yet are installed first
+    const missing = lib.missingPackages(folder);
+    const install = 'Install and run';
+    if (missing.length && await vscode.window.showInformationMessage(`def-lang: this app needs ${missing.join(', ')}, which is not installed yet.`, install, 'Not now') !== install) return;
+    const shell = terminal(context, 'def-lang: ' + pathNode.basename(target), folder);
+    if (missing.length) shell.sendText(`${deflangCommand(file)} install ${quote(folder)}`);
+    shell.sendText(`${deflangCommand(file)} run ${quote(target)}`);
   })));
   context.subscriptions.push(vscode.commands.registerCommand('def-lang.checkForUpdates', logged('check for updates', () => checkForUpdates(context, true))));
 
