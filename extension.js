@@ -642,6 +642,26 @@ const pathNode = require('path');
 
 const quote = text => '"' + text.replace(/(["\\$`])/g, '\\$1') + '"';
 
+// A terminal for a command of the compiler, in the folder cwd: one per name, and a new run replaces
+// the old one, so a program that still waits for input never takes the next command as its input.
+function terminal(context, name, cwd) {
+  for (const old of vscode.window.terminals) if (old.name === name) old.dispose();
+  const made = vscode.window.createTerminal({ name, cwd });
+  made.show();
+  return made;
+}
+
+// A command: what goes wrong is shown, and written to the def-lang output.
+function command(name, run) {
+  return async (...args) => {
+    try { return await run(...args); } catch (error) {
+      log.appendLine(`${name} failed: ${error && error.stack || error}`);
+      vscode.window.showErrorMessage(`def-lang: ${name} failed: ${error && error.message || error}`);
+      return undefined;
+    }
+  };
+}
+
 // The compiler: the def-lang.deflang setting, else the one built beside the file (deflang-c, for
 // working on it), else the one on the PATH.
 function deflangCommand(file) {
@@ -731,7 +751,7 @@ function registerPackageFiles(context) {
 
 function registerCommands(context) {
   const fileOf = uri => (uri && uri.fsPath) || (vscode.window.activeTextEditor && vscode.window.activeTextEditor.document.uri.fsPath);
-  context.subscriptions.push(vscode.commands.registerCommand('def-lang.run', logged('run', async uri => {
+  context.subscriptions.push(vscode.commands.registerCommand('def-lang.run', command('run', async uri => {
     const file = fileOf(uri);
     if (!file || !file.endsWith('.def')) return vscode.window.showInformationMessage('Open a .def file to run it.');
     const document = vscode.workspace.textDocuments.find(d => d.uri.fsPath === file);
@@ -739,6 +759,12 @@ function registerCommands(context) {
     // a file of an app runs the app (its package.txt's start file); a library's file is not a program
     const folder = lib.appFolder(file);
     const target = lib.startOf(folder) ? folder : file;
+    if (!lib.compilerFor(file, (vscode.workspace.getConfiguration('def-lang').get('deflang') || '').trim())) {
+      const how = 'How to install it';
+      if (await vscode.window.showErrorMessage('def-lang: the deflang compiler was not found, so the program cannot run. Set `def-lang.deflang` to it, or put it on your PATH.', how) === how)
+        vscode.env.openExternal(vscode.Uri.parse('https://github.com/Pedram-A-Keyvani/deflang-c#install'));
+      return;
+    }
     terminal(context, 'def-lang: ' + pathNode.basename(target), folder).sendText(`${deflangCommand(file)} run ${quote(target)}`);
   })));
   context.subscriptions.push(vscode.commands.registerCommand('def-lang.checkForUpdates', logged('check for updates', () => checkForUpdates(context, true))));
@@ -748,14 +774,14 @@ function registerCommands(context) {
     const file = fileOf();
     return file && file.endsWith('.def') ? lib.appFolder(file) : null;
   };
-  context.subscriptions.push(vscode.commands.registerCommand('def-lang.newApp', logged('new app', async () => {
+  context.subscriptions.push(vscode.commands.registerCommand('def-lang.newApp', command('new app', async () => {
     const parent = await vscode.window.showOpenDialog({ canSelectFolders: true, canSelectFiles: false, openLabel: 'Make the app in here' });
     if (!parent || !parent.length) return;
     const name = await vscode.window.showInputBox({ prompt: 'The name of the app', placeHolder: 'my-app', validateInput: v => /^[A-Za-z0-9][\w.-]*$/.test(v) ? null : 'letters, digits, - _ and .' });
     if (!name) return;
     terminal(context, 'def-lang new', parent[0].fsPath).sendText(`${deflangCommand()} new ${quote(name)}`);
   })));
-  context.subscriptions.push(vscode.commands.registerCommand('def-lang.addPackage', logged('add package', async () => {
+  context.subscriptions.push(vscode.commands.registerCommand('def-lang.addPackage', command('add package', async () => {
     const app = appOfFile();
     if (!app) return vscode.window.showInformationMessage('Open a .def file of the app first.');
     const what = await vscode.window.showInputBox({ prompt: `Add a package to ${pathNode.basename(app)}: its address, and @VERSION for another than the newest`, placeHolder: 'github.com/someone/shapes@v1.2.0' });
@@ -835,7 +861,7 @@ vscode.postMessage({});
     }
     vscode.window.showInformationMessage('def-lang: the colors are back to the defaults.');
   })));
-  context.subscriptions.push(vscode.commands.registerCommand('def-lang.installPackages', logged('install packages', async () => {
+  context.subscriptions.push(vscode.commands.registerCommand('def-lang.installPackages', command('install packages', async () => {
     const app = appOfFile();
     if (!app) return vscode.window.showInformationMessage('Open a .def file of the app first.');
     terminal(context, 'def-lang install', app).sendText(`${deflangCommand()} install ${quote(app)}`);

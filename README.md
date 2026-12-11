@@ -35,7 +35,7 @@ python3 build_vsix.py
 ```
 
 It writes `def-lang-VERSION.vsix` in the same folder, with the version from `package.json`
-(`def-lang-0.72.0.vsix`), and says which file it wrote. Install it as above. To build a newer
+(`def-lang-0.73.0.vsix`), and says which file it wrote. Install it as above. To build a newer
 one later, run `git pull` first, then `python3 build_vsix.py` again.
 
 To change the extension itself, see [CONTRIBUTING.md](CONTRIBUTING.md).
