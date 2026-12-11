@@ -6,7 +6,7 @@ const help = require('../help');
 const text = `// a library
 
 // the questions
-machine[level 2, for SIGN in [>=, >]] A SIGN B
+machine[a question, for SIGN in [>=, >]] A SIGN B
     given int, int gives bool
         return A SIGN B && dl_ok("x");
 cshared
@@ -26,8 +26,7 @@ test('the lines under cshared are C', () => {
   assert.deepStrictEqual(at(9, 'return'), { c: true });
 });
 test('the parts of a definition line', () => {
-  assert.match(at(3, 'level').markdown, /lowest level first/);
-  assert.match(at(3, '2,').markdown, /level 2[\s\S]*On this level: `A SIGN B`/);
+  assert.match(at(3, 'question').markdown, /\*\*a question\*\*[\s\S]*loosest splits a line first[\s\S]*Read so: `A SIGN B`/);
   assert.match(at(3, 'for').markdown, /`A >= B`, `A > B`/);
   assert.match(at(3, 'A SIGN').markdown, /argument/);
   assert.match(at(3, 'SIGN B').markdown, /`>=`, `>`/);
@@ -97,8 +96,17 @@ test('how the compiler reads a line is shown as it says', () => {
 
 test('a definition where it is used shows the phrase found, not its header', () => {
   const i = lib.indexText('/nowhere/d.def', 'machine[level 3, for SIGN CHECK in [+ add, - sub]] A SIGN B\n    given int, int gives int');
-  assert.deepStrictEqual(help.cardOf(i, 0, 'A0 - A1'), { title: 'A - B', level: '3' });
-  assert.deepStrictEqual(help.cardOf(i, 0, 'A0 + A1'), { title: 'A + B', level: '3' });
+  assert.deepStrictEqual(help.cardOf(i, 0, 'A0 - A1'), { title: 'A - B', level: 'a sum' });
+  assert.deepStrictEqual(help.cardOf(i, 0, 'A0 + A1'), { title: 'A + B', level: 'a sum' });
+});
+
+test('a card says what its word is read as', () => {
+  const i = lib.indexText('/nowhere/t.def', 'def[a product] A times B\n    A * B\ndef[level 4.5] A to the B\n    A\ndef twice A\n    A * 2');
+  assert.strictEqual(help.cardOf(i, 0).level, 'a product');
+  assert.strictEqual(help.cardOf(i, 2).level, 'level 4.5');
+  assert.strictEqual(help.cardOf(i, 4).level, 'a phrase');
+  const on = help.explainAt(i, 2, i.lines[2].indexOf('level'), [i]);
+  assert.match(on.markdown, /\*\*level 4\.5\*\*: a place between the named ones/);
 });
 
 test('each form of the kernel is its own definition', () => {

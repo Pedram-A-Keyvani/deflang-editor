@@ -227,7 +227,7 @@ function describeUse(text, index, line, card, grouped) {
   text.appendCodeblock(card.title, 'def-lang');
   describeComment(text, index, line);
   if (grouped) text.appendCodeblock(grouped, 'def-lang');
-  text.appendMarkdown((card.level ? `level ${card.level} · ` : '') + where(index.file, line));
+  text.appendMarkdown((card.level ? `${card.level} · ` : '') + where(index.file, line));
 }
 
 function describe(text, index, line) {

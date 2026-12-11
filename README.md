@@ -78,14 +78,14 @@ anything. To use another compiler, set `def-lang.deflang` to its full path.
 
 ### Reading
 
-- **Hover on a phrase**: the phrase, what it does, how the compiler groups the line, its level
+- **Hover on a phrase**: the phrase, what it does, how the compiler groups the line, what it is read as
   and where it is defined. Ctrl+click goes there.
 
   ```
   A + B
   Whole numbers stay exact; a result too big for 64 bits stops with an error.
   a_var is (a_shared + 5)
-  level 3 · math.def:51
+  a sum · math.def:55
   ```
 
 - **Hover in a library file** also explains `use` lines, the flags and arguments of a
