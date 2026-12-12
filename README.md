@@ -91,14 +91,14 @@ anything. To use another compiler, set `def-lang.deflang` to its full path.
 - **Hover on a word a phrase is given** (`green` in `MESSAGE in green`): which argument it fills,
   whether it is given as written, and the phrase's own card. Ctrl+click goes to the phrase.
 
-- **Colors**: a hex color (`"#0dbc79"`, `#fff`, `#rrggbbaa`, in def-lang text or a view's HTML and
-  CSS) gets a swatch before it, and picking another color writes its hex. So does a word the
-  editor can tell is a color: a name in a
-  `colors` or `backgrounds` table (`self["colors"]["green"] is "32"`), and a word given as written to
-  an argument called COLOR or BACKGROUND (`MESSAGE in green`, `" ?? " in white on blue`). A
-  terminal code in the table (30-37, 40-47, 90-97, 100-107) shows as the terminal shows it; a name
-  no table has shows its usual color. Picking another color in the swatch writes the nearest name
-  the tables have.
+- **Colors** get a box before them, of two kinds:
+  - **one you can edit**, before a hex color (`"#0dbc79"`, `#fff`, `#rrggbbaa`, in def-lang text or a
+    view's HTML and CSS): click it to pick another color, and its hex is written.
+  - **one that only shows**, before a color's name: a name in a `colors` or `backgrounds` table
+    (`self["colors"]["green"] is "32"`), or a word given as written to an argument called COLOR or
+    BACKGROUND (`MESSAGE in green`, `" ?? " in white on blue`). A name is a word of the table, not a
+    value to pick; its hover says where it is set. A terminal code in the table (30-37, 40-47, 90-97,
+    100-107) shows as the terminal shows it; a name no table has shows its usual color.
 
 - **Hover in a library file** also explains `use` lines, the flags and arguments of a
   definition, `words` and `hook` lines, the facts a def-lang hook sets (`WORD["naming"] is true`),

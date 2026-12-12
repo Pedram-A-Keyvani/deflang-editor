@@ -50,10 +50,9 @@ test('colors: the tables, and the words given to COLOR or BACKGROUND', () => {
     'self["colors|white|#e5e5e5',
   ].sort());
 });
-test('codes and the nearest name', () => {
+test('codes', () => {
   assert.strictEqual(lib.colorOfCode('1;31'), '#cd3131');
   assert.strictEqual(lib.colorOfCode(';107'), '#e5e5e5');
-  assert.strictEqual(lib.nearestColor('#10c080', [{ name: 'red', color: '#cd3131' }, { name: 'green', color: '#0dbc79' }]).name, 'green');
 });
 test('hex colors', () => {
   const hex = lib.indexText('/nowhere/b.def', `// not "#123456" in a comment
@@ -76,4 +75,15 @@ say "hi" in light green`);
   const at = (n, w) => lib.argumentAt(t.lines[n], t.lines[n].indexOf(w), [t], new Map());
   assert.strictEqual(at(6, 'green').name, 'COLOR');
   assert.strictEqual(at(7, 'green'), null); // two words: `light green` is the argument
+});
+test('a bare word goes to the phrase that takes it as written', () => {
+  const t = lib.indexText('/nowhere/d.def', `def TEXT in (COLOR as written) on (BACKGROUND as written)
+    TEXT
+
+def ACTION when QUESTION
+    ACTION
+
+say "hi" in red on white when 1 > 0`);
+  const at = w => lib.argumentAt(t.lines[6], t.lines[6].indexOf(w), [t], new Map()).name;
+  assert.deepStrictEqual([at('red'), at('white')], ['COLOR', 'BACKGROUND']);
 });

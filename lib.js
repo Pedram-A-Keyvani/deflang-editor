@@ -2123,8 +2123,8 @@ function headerArguments(header) {
 }
 
 // A word on LINE at COLUMN that is one whole argument of a phrase there (`green` of
-// `MESSAGE in green`): { hit, name, written, word, start, end, keywords, parts }; the closest
-// phrase first, or null.
+// `MESSAGE in green`): { hit, name, written, word, start, end, keywords, parts }: the phrase that
+// takes it as written first, else the closest; or null.
 function argumentAt(line, column, indexes, order) {
   const word = wordAt(line, column);
   if (!word || maskStrings(line)[column] === '\u0001') return null;
@@ -2152,7 +2152,8 @@ function argumentAt(line, column, indexes, order) {
     const at = parts.findIndex(([from, to]) => from <= start && end <= to && alone([from, to]));
     if (at < 0) continue;
     const span = structure.keywords[structure.keywords.length - 1][1] - structure.keywords[0][0];
-    if (!best || span < best.span)
+    // a bare word is what a phrase taking it as written is given; else the closest phrase
+    if (!best || (names[at].written && !best.written) || (names[at].written === best.written && span < best.span))
       best = { hit, ...names[at], word: word.text, start, end, keywords: structure.keywords, parts: structure.parts, span };
   }
   return best;
@@ -2223,7 +2224,7 @@ function hexColor(text) {
 // given as written to an argument called COLOR or BACKGROUND.
 function colorsIn(index, indexes, order) {
   const entries = colorEntries(indexes);
-  const found = entries.filter(e => e.file === index.file && e.color).map(e => ({ ...e }));
+  const found = entries.filter(e => e.file === index.file && e.color).map(e => ({ ...e, from: { file: e.file, line: e.line } }));
   index.lines.forEach((text, line) => {
     if (isComment(index, line)) return;
     for (const m of text.matchAll(/(?<![\p{L}\p{N}_&#])#[0-9a-fA-F]{3,8}(?![\p{L}\p{N}_])/gu)) {
@@ -2239,26 +2240,15 @@ function colorsIn(index, indexes, order) {
       const argument = argumentAt(text, m.index, indexes, order);
       if (!argument || !argument.written || !/colou?r|background/i.test(argument.name)) continue;
       const color = colorNamed(m[0], argument.name, entries);
-      if (color) found.push({ line, start: m.index, end: m.index + m[0].length, name: m[0], color: color.color, code: color.code });
+      if (color) found.push({ line, start: m.index, end: m.index + m[0].length, name: m[0], color: color.color, code: color.code,
+        table: color.table, from: color.file !== undefined ? { file: color.file, line: color.line } : null });
     }
   });
   return found;
 }
-// The name of the color nearest to HEX among NAMES (a list of { name, color })
-function nearestColor(hex, names) {
-  const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
-  const [r, g, b] = rgb(hex);
-  let best = null;
-  for (const c of names) {
-    const [x, y, z] = rgb(c.color);
-    const d = (r - x) ** 2 + (g - y) ** 2 + (b - z) ** 2;
-    if (!best || d < best.d) best = { ...c, d };
-  }
-  return best;
-}
 
 module.exports = {
-  headerArguments, argumentAt, hexColor, colorOfCode, colorEntries, colorNamed, colorsIn, nearestColor, COLOR_NAMES,
+  headerArguments, argumentAt, hexColor, colorOfCode, colorEntries, colorNamed, colorsIn, COLOR_NAMES,
   missingPackages,
   entryWordAt, entryDescription,
   compilerLibraryFolders, parseWords, keepSeen, compilerFor, parseReading, readingAt,
