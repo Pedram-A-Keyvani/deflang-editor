@@ -1,5 +1,5 @@
 // What the editor says about the parts of a library file that are not phrases: `use` lines, the
-// brackets and arguments of a definition, entry lines, levels, and the C of a body.
+// brackets and arguments of a definition, entry lines, and the C of a body.
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -18,13 +18,12 @@ const HOOKS = {
 // What a def-lang hook can say of the word it makes (`hook define WORD`) or of a statement's line
 // (`hook line LINE`): `WORD["FACT"] is VALUE`, as ENTRIES.md of deflang-lib has it.
 const FACTS = {
-  level: 'how tightly the word binds, a number: a lower level is read first. `[a line]` to `[a product]` are 0 to 4, and `[level 4.5]` says another.',
   naming: 'true: the word takes a name, not a value, in its first place (`give weight`), and sets it.',
   blocks: 'true: the word runs the lines below it, or what follows the colon.',
-  leftward: 'true: the word is read from the right, so `a - b - c` is `(a - b) - c`.',
   does: 'what makes the word: `def` (def-lang), `c` (C), or a form the compiler works out itself: `set`, `choose`, `each`, `repeat`, `while` or `rule`.',
   reads: 'what the lines below the header are: `nothing`, `words` (def-lang) or `versions` (`given` lines, each with its C).',
   literal: 'words in capitals that are part of the phrase: `add "NAMES" to WORD["literal"]`.',
+  inside: 'words whose phrases this one goes inside, where the kinds cannot tell: `add "NAMES" to WORD["inside"]`.',
   'one for each': 'the line once for each item, with NAMES written as that item: `"NAMES in [a b, c d]"`, as `[for ...]` says.',
   'shared c': 'true: the lines below the statement are C that every word of the library shares.',
   shares: 'true: `NAME is VALUE` after the statement makes a name that the words share.',
@@ -132,34 +131,14 @@ function headerOf(line) {
 const valuesOf = (header, name) => header.items.map(item => item[header.names.indexOf(name)]).filter(Boolean);
 const family = (header, name) => `**${name}** stands for ${valuesOf(header, name).map(v => '`' + v + '`').join(', ')}, one word for each, in the phrase and the body.`;
 
-// How a definition is shown where it is used: the phrase as it is written there, and its level.
+// How a definition is shown where it is used: the phrase as it is written there.
 // `pattern` says which one of a `for` family was found. null: not a definition of the C compiler.
 function cardOf(index, line, pattern) {
   const header = headerOf(index.lines[line] || '');
   if (!header) return null;
-  let first = line; // the flags are on the first phrase of a body
-  while (first > 0 && headerOf(index.lines[first - 1])) first--;
-  const level = tierOf(headerOf(index.lines[first]).flags);
   const own = text => text.split(/\s+/).filter(word => !/^(A\d*|[A-Z][A-Z0-9_]*)$/.test(word)).join(' ');
   const made = header.items.map(item => header.names.reduce((text, name, i) => text.replace(new RegExp('\\b' + name + '\\b', 'g'), () => item[i] || name), header.phrase));
-  return { title: made.find(text => pattern !== undefined && own(text) === own(pattern)) || made[0] || header.phrase, level };
-}
-
-// What a word is read as, from the loosest to the tightest; a word that says none is a phrase.
-const TIERS = {
-  'a line': 'a whole line: `NAME is VALUE`, `for each ITEM in ITEMS`, `ACTION when QUESTION`.',
-  'a step': 'what a line does or joins: `say`, `give`, `fail with`, `VALUE if QUESTION otherwise OTHER`, `both`, `either`, `not`, text next to text.',
-  'a question': 'questions and lookups: `=`, `<`, `contains`, `is between`, `has`, `at`, `rounded`.',
-  'a sum': '`+` and `-`.',
-  'a product': '`*` and `/`.',
-};
-const TIER_NAMES = Object.keys(TIERS);
-// `a sum` from `[a sum, ...]` or `[level 3]`; `level 4.5`; `a phrase` when the flags say none
-function tierOf(flags) {
-  const named = new RegExp('[\\[,]\\s*(' + TIER_NAMES.join('|') + ')\\s*[,\\]]').exec(flags || '');
-  if (named) return named[1];
-  const level = /[\[,]\s*level\s+([\d.]+)/.exec(flags || '');
-  return !level ? 'a phrase' : TIER_NAMES[Number(level[1])] || `level ${level[1]}`;
+  return { title: made.find(text => pattern !== undefined && own(text) === own(pattern)) || made[0] || header.phrase };
 }
 
 // The declaration of a C name in `lines`: { line, text, comment }.
@@ -212,18 +191,6 @@ function headersFor(file, folders = []) {
 }
 const linesOf = file => { try { return fs.readFileSync(file, 'utf8').split(/\r?\n/); } catch { return []; } };
 
-// What a word is read as, with some of the phrases the libraries put there.
-function levelHelp(tier, all) {
-  const examples = [];
-  for (const index of all) for (const line of index.lines) {
-    const header = headerOf(line);
-    if (header && header.flags && tierOf(header.flags) === tier) examples.push('`' + header.phrase + '`');
-  }
-  const order = 'From the loosest to the tightest, a line is read as a line, a step, a question, a sum, a product, and last a phrase: a word that says none of these. The loosest splits a line first.';
-  return { markdown: `**${tier}**: ${TIERS[tier] ? 'read as ' + TIERS[tier] : 'a place between the named ones; a lower level is read first.'}\n\n${order}` +
-    (examples.length ? `\n\nRead so: ${[...new Set(examples)].slice(0, 6).join(', ')}` : '') };
-}
-
 // The first comment of a library file, before its first definition.
 function libraryHelp(index) {
   const found = [];
@@ -274,10 +241,7 @@ function useLine(index, n, hit, all) {
 // The flags in brackets on a definition line.
 function bracket(header, hit, line, column, all) {
   const { word, start } = hit;
-  const level = /\blevel\s+(\d+(?:\.\d+)?)/.exec(line);
-  if (level && start >= level.index && start < level.index + level[0].length) return { ...levelHelp(tierOf('[' + level[0] + ']'), all), start: word === 'level' ? start : level.index + level[0].length - level[1].length, end: word === 'level' ? hit.end : level.index + level[0].length };
-  const named = new RegExp('\\b(' + TIER_NAMES.join('|') + ')\\b').exec(line.slice(0, header.from));
-  if (named && start >= named.index && start < named.index + named[0].length) return { ...levelHelp(named[1], all), start: named.index, end: named.index + named[0].length };
+  if (word === 'inside') return { markdown: '**inside**: the phrase goes inside phrases with the words after it, where the kinds cannot tell which goes inside which: `COUNT hundred [inside thousand million]` makes `two thousand three hundred` `two thousand (three hundred)`.' };
   if (word === 'literal') return { markdown: '**literal**: the words after it are part of the phrase, though they are in capitals.' };
   const made = header.items.map(item => '`' + header.names.reduce((t, name, i) => t.replace(new RegExp('\\b' + name + '\\b', 'g'), () => item[i] || name), header.phrase) + '`');
   if (word === 'for' || word === 'in' && header.names.length) return { markdown: `**for ${header.names.join(' ')} in [...]**: makes one word for each item: ${made.join(', ')}.` };
@@ -399,12 +363,12 @@ function shapeAt(index, n, column) {
   }
   const header = headerOf(line);
   if (!header) return null;
-  // each flag in the brackets is a pattern: `level ...`, `literal ...`, `for ... in [...]`
+  // each flag in the brackets is a pattern: `inside ...`, `literal ...`, `for ... in [...]`
   const open = line.indexOf('[');
   if (open >= 0 && column > open && column < header.from) {
-    for (const m of line.slice(0, header.from).matchAll(/\b(?:(for)\s+([\w ]+?)\s+(in)\s+(\[[^\]]*\])|(level|literal)\s+([^,\]]+)|(a (?:line|step|question|sum|product))\b)/dg)) {
+    for (const m of line.slice(0, header.from).matchAll(/\b(?:(for)\s+([\w ]+?)\s+(in)\s+(\[[^\]]*\])|(inside|literal)\s+([^,\]]+))/dg)) {
       const i = m.indices;
-      const parts = m[1] ? { solid: [i[1], i[3]], dotted: [i[2], i[4]] } : m[7] ? { solid: [i[7]], dotted: [] } : { solid: [i[5]], dotted: [i[6]] };
+      const parts = m[1] ? { solid: [i[1], i[3]], dotted: [i[2], i[4]] } : { solid: [i[5]], dotted: [i[6]] };
       if (column >= m.index && column < m.index + m[0].length) return shape(parts);
     }
     return null;
@@ -482,7 +446,7 @@ function wordsAt(index, n, column, all, headers) {
       const named = on[2] && start === line.lastIndexOf(on[2]);
       const said = named ? hookName(on[1], on[2])
         : start === line.indexOf(on[1], indent + 5) ? `**${word}**: ${HOOKS[word][0].toUpperCase()}${HOOKS[word].slice(1)}`
-        : on[2] ? `**hook ${on[1]} ${on[2]}**: ${HOOKS[on[1]]} The def-lang below sets facts the compiler acts on, like \`${on[2]}["level"] is 2\`.`
+        : on[2] ? `**hook ${on[1]} ${on[2]}**: ${HOOKS[on[1]]} The def-lang below sets facts the compiler acts on, like \`${on[2]}["naming"] is true\`.`
         : `**hook ${on[1]}**: ${HOOKS[on[1]]} The C below runs while compiling, as the body of \`void hook(Hook *self)\`.`;
       return answer({ markdown: said }, hit, named);
     }

@@ -764,7 +764,7 @@ function parseWords(output) {
   return seen;
 }
 
-// What `deflang read` says: line (from 0) -> { text, grouped, words: [{ own, parts, level, phrase }] },
+// What `deflang read` says: line (from 0) -> { text, grouped, words: [{ own, parts, phrase }] },
 // the words outermost first, their spans as columns of `text`.
 function parseReading(output) {
   const lines = new Map();
@@ -776,7 +776,7 @@ function parseReading(output) {
     if (!lines.has(n)) lines.set(n, { text: '', grouped: '', words: [] });
     const line = lines.get(n);
     if (fields[1] === '=') [, , line.text, line.grouped] = fields;
-    else line.words.push({ own: spans(fields[1]), parts: spans(fields[2]), level: fields[3], phrase: fields[4] });
+    else line.words.push({ own: spans(fields[1]), parts: spans(fields[2]), phrase: fields[fields.length - 1] }); // a compiler before 0.5 wrote a level before the phrase
   }
   return lines;
 }

@@ -110,7 +110,7 @@ ON_RULE = {
                   "patterns": [{"include": "source.c"}]}],
 }
 
-# hook MOMENT NAME: def-lang below that sets facts of NAME, like `WORD["level"] is LEVEL`
+# hook MOMENT NAME: def-lang below that sets facts of NAME, like `WORD["naming"] is true`
 NAMED_HOOK_RULE = {
     "name": "meta.hook.named.def",
     "begin": r"^(\s+)(hook)\s+(define|body|line)\s+([A-Z][A-Za-z0-9_]*)\s*$",

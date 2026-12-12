@@ -78,18 +78,18 @@ anything. To use another compiler, set `def-lang.deflang` to its full path.
 
 ### Reading
 
-- **Hover on a phrase**: the phrase, what it does, how the compiler groups the line, what it is read as
-  and where it is defined. Ctrl+click goes there.
+- **Hover on a phrase**: the phrase, what it does, how the compiler groups the line, and where it
+  is defined. Ctrl+click goes there.
 
   ```
   A + B
   Whole numbers stay exact; a result too big for 64 bits stops with an error.
   a_var is (a_shared + 5)
-  a sum · math.def:55
+  math.def:55
   ```
 
 - **Hover in a library file** also explains `use` lines, the flags and arguments of a
-  definition, `words` and `hook` lines, the facts a def-lang hook sets (`WORD["level"] is LEVEL`),
+  definition, `words` and `hook` lines, the facts a def-lang hook sets (`WORD["naming"] is true`),
   `answers` lines (`answers int or float`, `answers +`, read through `[for SIGN in ...]`), and the
   names in C bodies, such as `dl_compare` or the macro `dl_overflows`.
 - **Underlines** show a pattern: its own words solid, what fills it dotted.

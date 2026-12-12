@@ -6,7 +6,7 @@ const help = require('../help');
 const text = `// a library
 
 // the questions
-machine[a question, for SIGN in [>=, >]] A SIGN B
+machine[for SIGN in [>=, >]] A SIGN B
     given int, int gives bool
         return A SIGN B && dl_ok("x");
 cshared
@@ -26,7 +26,6 @@ test('the lines under cshared are C', () => {
   assert.deepStrictEqual(at(9, 'return'), { c: true });
 });
 test('the parts of a definition line', () => {
-  assert.match(at(3, 'question').markdown, /\*\*a question\*\*[\s\S]*loosest splits a line first[\s\S]*Read so: `A SIGN B`/);
   assert.match(at(3, 'for').markdown, /`A >= B`, `A > B`/);
   assert.match(at(3, 'A SIGN').markdown, /argument/);
   assert.match(at(3, 'SIGN B').markdown, /`>=`, `>`/);
@@ -79,15 +78,15 @@ test('every line that is a pattern underlines its words solid and what fills the
     assert.deepStrictEqual(shows('flag for\n    words for A0 in A1', '    words for A0 in A1'.indexOf(part)), [['for', 'in'], ['A0', 'A1']]);
   }
   assert.deepStrictEqual(shows('machine f A\n    given int, text gives int or float'), [['given', 'gives', 'or'], ['int', 'text', 'int', 'float']]);
-  const header = 'machine[level 3, for SIGN in [+, -]] A SIGN B';
+  const header = 'machine[inside thousand, for SIGN in [+, -]] A SIGN B';
   assert.deepStrictEqual(shows(header, header.indexOf('for')), [['for', 'in'], ['SIGN', '[+, -]']]);
-  assert.deepStrictEqual(shows(header, header.indexOf('level')), [['level'], ['3']]);
+  assert.deepStrictEqual(shows(header, header.indexOf('inside')), [['inside'], ['thousand']]);
   assert.deepStrictEqual(shows(header, header.indexOf('A SIGN')), [[], ['A', 'SIGN', 'B']]);
   assert.deepStrictEqual(shows('def UNIT of (X as written)', 20), [['as', 'written'], ['X']]);
 });
 
 test('how the compiler reads a line is shown as it says', () => {
-  const reading = lib.parseReading('1\t0-3\t4-9\t1\tsay VALUE\n1\t6-7\t4-5,8-9\t3\tA + B\n1\t=\tsay 2 + 3\tsay (2 + 3)\n');
+  const reading = lib.parseReading('1\t0-3\t4-9\tsay VALUE\n1\t6-7\t4-5,8-9\tA + B\n1\t=\tsay 2 + 3\tsay (2 + 3)\n');
   const found = lib.readingAt(reading, 0, '    say 2 + 3', 10);
   assert.deepStrictEqual([found.solid, found.dotted], [[[10, 11]], [[8, 9], [12, 13]]]);
   assert.deepStrictEqual([found.grouped, found.phrase], ['say (2 + 3)', 'A + B']);
@@ -95,22 +94,24 @@ test('how the compiler reads a line is shown as it says', () => {
 });
 
 test('a definition where it is used shows the phrase found, not its header', () => {
-  const i = lib.indexText('/nowhere/d.def', 'machine[level 3, for SIGN CHECK in [+ add, - sub]] A SIGN B\n    given int, int gives int');
-  assert.deepStrictEqual(help.cardOf(i, 0, 'A0 - A1'), { title: 'A - B', level: 'a sum' });
-  assert.deepStrictEqual(help.cardOf(i, 0, 'A0 + A1'), { title: 'A + B', level: 'a sum' });
+  const i = lib.indexText('/nowhere/d.def', 'machine[for SIGN CHECK in [+ add, - sub]] A SIGN B\n    given int, int gives int');
+  assert.deepStrictEqual(help.cardOf(i, 0, 'A0 - A1'), { title: 'A - B' });
+  assert.deepStrictEqual(help.cardOf(i, 0, 'A0 + A1'), { title: 'A + B' });
 });
 
-test('a card says what its word is read as', () => {
-  const i = lib.indexText('/nowhere/t.def', 'def[a product] A times B\n    A * B\ndef[level 4.5] A to the B\n    A\ndef twice A\n    A * 2');
-  assert.strictEqual(help.cardOf(i, 0).level, 'a product');
-  assert.strictEqual(help.cardOf(i, 2).level, 'level 4.5');
-  assert.strictEqual(help.cardOf(i, 4).level, 'a phrase');
-  const on = help.explainAt(i, 2, i.lines[2].indexOf('level'), [i]);
-  assert.match(on.markdown, /\*\*level 4\.5\*\*: a place between the named ones/);
+test('a reading from a compiler that still wrote levels keeps its phrase', () => {
+  const reading = lib.parseReading('1\t0-3\t4-9\t1\tsay VALUE\n');
+  assert.strictEqual(reading.get(0).words[0].phrase, 'say VALUE');
+});
+
+test('an inside flag says what it does', () => {
+  const i = lib.indexText('/nowhere/t.def', 'def[inside thousand] COUNT hundred\n    COUNT * 100');
+  const on = help.explainAt(i, 0, i.lines[0].indexOf('inside'), [i]);
+  assert.match(on.markdown, /\*\*inside\*\*: the phrase goes inside phrases with the words after it/);
 });
 
 test('each form of the kernel is its own definition', () => {
-  const i = lib.indexText('/nowhere/f.def', '// loops\nkernel each[level 0] for each ITEM in ITEMS : BODY\n\n// names\nkernel set[level 0] NAME is VALUE');
+  const i = lib.indexText('/nowhere/f.def', '// loops\nkernel each for each ITEM in ITEMS : BODY\n\n// names\nkernel set NAME is VALUE');
   const [hit] = lib.findDefinitions('a is b', 2, [i]);
   assert.strictEqual(hit.line, 4);
   assert.strictEqual(help.cardOf(i, hit.line, hit.pattern).title, 'NAME is VALUE');
@@ -118,7 +119,7 @@ test('each form of the kernel is its own definition', () => {
 });
 
 test('an answers line says what the compiler works out', () => {
-  const i = lib.indexText('/nowhere/g.def', 'machine[level 3, for SIGN CHECK in [+ add, - sub]] A SIGN B\n    answers SIGN\n    given int, int, gives int\n        return A SIGN B;\nmachine A plus B\n    answers +\n    given int, int, gives int\n        return A + B;\nmachine VALUE is a number\n    answers int or float\n    given value, gives bool\n        return 1;');
+  const i = lib.indexText('/nowhere/g.def', 'machine[for SIGN CHECK in [+ add, - sub]] A SIGN B\n    answers SIGN\n    given int, int, gives int\n        return A SIGN B;\nmachine A plus B\n    answers +\n    given int, int, gives int\n        return A + B;\nmachine VALUE is a number\n    answers int or float\n    given value, gives bool\n        return 1;');
   const on = (line, column) => help.explainAt(i, line, column, [i]);
   const sign = on(1, i.lines[1].indexOf('SIGN'));
   assert.match(sign.markdown, /\*\*SIGN\*\* stands for `\+`, `-`[\s\S]*`answers \+`: for two whole numbers it is C's `\+`[\s\S]*`answers -`/);
