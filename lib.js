@@ -2149,7 +2149,10 @@ function argumentAt(line, column, indexes, order) {
       const before = cuts.filter(p => p.end <= start).map(p => p.end), after = cuts.filter(p => p.start >= end).map(p => p.start);
       return !line.slice(Math.max(from, ...before), start).trim() && !line.slice(end, Math.min(to, ...after)).trim();
     };
-    const at = parts.findIndex(([from, to]) => from <= start && end <= to && alone([from, to]));
+    // given as written, a word right after the phrase's own word is where the argument starts,
+    // even when the editor cannot see where it ends (`in green when ...`)
+    const edge = ([from], n) => names[n].written && from === start;
+    const at = parts.findIndex(([from, to], n) => from <= start && end <= to && (alone([from, to]) || edge([from, to], n)));
     if (at < 0) continue;
     const span = structure.keywords[structure.keywords.length - 1][1] - structure.keywords[0][0];
     // a bare word is what a phrase taking it as written is given; else the closest phrase

@@ -87,3 +87,12 @@ say "hi" in red on white when 1 > 0`);
   const at = w => lib.argumentAt(t.lines[6], t.lines[6].indexOf(w), [t], new Map()).name;
   assert.deepStrictEqual([at('red'), at('white')], ['COLOR', 'BACKGROUND']);
 });
+test('a word right after the phrase is its argument as written, when nothing says where it ends', () => {
+  // no def for `when` here: nothing ends the argument after green
+  const t = lib.indexText('/nowhere/e.def', `def TEXT in (COLOR as written)
+    TEXT
+
+say "hi" in green when 1 > 0`);
+  const found = lib.colorsIn(t, [t], new Map()).map(c => c.name);
+  assert.deepStrictEqual(found, ['green']);
+});
