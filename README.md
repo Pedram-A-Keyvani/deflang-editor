@@ -89,7 +89,8 @@ anything. To use another compiler, set `def-lang.deflang` to its full path.
   ```
 
 - **Hover on a word a phrase is given** (`green` in `MESSAGE in green`): which argument it fills,
-  whether it is given as written, and the phrase's own card. Ctrl+click goes to the phrase.
+  whether it is given as written, and the phrase's own card. Ctrl+click goes to the phrase, or for a
+  color's name to where it is set (`self["colors"]["yellow"] is "33"`).
 
 - **Colors** get a box before them, of two kinds:
   - **one you can edit**, before a hex color (`"#0dbc79"`, `#fff`, `#rrggbbaa`, in def-lang text or a

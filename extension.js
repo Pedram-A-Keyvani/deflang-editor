@@ -382,7 +382,11 @@ function activate(context) {
       const found = await lookup(document, position);
       if (!found) return undefined;
       // the whole phrase ("home page") is underlined, not just the word under the mouse
+      // a color's name goes to where it is set (`self["colors"]["yellow"] is "33"`); its phrase is
+      // a click on the phrase's own words away
+      const color = found.argument && found.argument.color;
       const targets = found.html ? found.targets.map(t => [t.file, t.line])
+        : color && color.file !== undefined ? [[color.file, color.line]]
         : found.hits ? found.hits.map(h => [h.file, h.line]) : [[found.found.file, found.found.line]];
       return targets.map(([file, line]) => {
         const target = lineRange(found.all, file, line);
