@@ -175,6 +175,17 @@ async function lookup(document, position) {
   }
 
   const column = position.character - shift;
+  // a word that is one argument of a phrase (`green` of `MESSAGE in green`): the phrase it fills
+  if (hits.length === 0 && document.languageId === 'def-lang') {
+    const order = lib.defOrder(lib.orderStarts(document.uri.fsPath), all);
+    const argument = lib.argumentAt(text, column, visible, order);
+    if (argument && (argument.written || !lib.findVariable(argument.word, document.uri.fsPath, visible))) {
+      const spans = list => list.map(([start, end]) => range(start, end));
+      const color = argument.written ? lib.colorNamed(argument.word, argument.name, lib.colorEntries(visible)) : null;
+      return { all, hits: [argument.hit], argument: { ...argument, color: color && /colou?r|background/i.test(argument.name) ? color : null },
+        range: range(argument.start, argument.end), solid: spans(argument.keywords), dotted: spans(argument.parts) };
+    }
+  }
   const word = lib.wordAt(text, column);
   if (!word) return null;
   const wordRange = range(word.start, word.start + word.text.length);
@@ -478,6 +489,14 @@ function activate(context) {
           }
         });
       } else if (found.hits) {
+        if (found.argument) {
+          const { word, name, written, color } = found.argument;
+          text.supportHtml = true;
+          text.appendMarkdown(`**${word}** is what ${name} is given` + (written ? ', as written: the word itself, not a value' : '') + '.');
+          if (color) text.appendMarkdown(` It is a color: <span style="color:${color.color};">■■■</span> ${color.color}` +
+            (color.code !== undefined ? ` (\`"${color.code}"\` in \`${color.table}\`)` : '') + '.');
+          text.appendMarkdown('\n\n');
+        }
         const read = await readingAt(document, position);
         const cards = found.hits.map(hit => {
           const index = found.all.find(x => x.file === hit.file);
@@ -500,6 +519,35 @@ function activate(context) {
       }
       await underlineAt(document, position, found.solid, found.dotted);
       return new vscode.Hover(text, found.range);
+    }),
+  }));
+
+  // A word that is a color gets a swatch before it: the names of a colors or backgrounds table,
+  // and the words given as written to an argument called COLOR or BACKGROUND. Picking another
+  // color in the swatch writes the nearest name the tables have.
+  context.subscriptions.push(vscode.languages.registerColorProvider(selector, {
+    provideDocumentColors: logged('color swatches', async document => {
+      const all = await indexes(document);
+      const current = all.find(i => i.file === document.uri.fsPath);
+      if (!current) return [];
+      const visible = await visibleTo(document, all);
+      const order = lib.defOrder(lib.orderStarts(document.uri.fsPath), all);
+      const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
+      return lib.colorsIn(current, visible, order).map(found =>
+        new vscode.ColorInformation(new vscode.Range(found.line, found.start, found.line, found.end), new vscode.Color(...rgb(found.color), found.alpha ?? 1)));
+    }),
+    provideColorPresentations: logged('color names', async (color, context) => {
+      const byte = c => Math.round(c * 255).toString(16).padStart(2, '0');
+      // a hex color stays hex: #rrggbb, with its alpha when it is not whole
+      if (context.document.getText(context.range).startsWith('#'))
+        return [new vscode.ColorPresentation('#' + [color.red, color.green, color.blue].map(byte).join('') + (color.alpha < 1 ? byte(color.alpha) : ''))];
+      const all = await indexes(context.document);
+      const visible = await visibleTo(context.document, all);
+      const named = lib.colorEntries(visible).filter(e => e.color && e.code !== undefined);
+      const names = named.length ? named : Object.entries(lib.COLOR_NAMES).map(([name, hex]) => ({ name, color: hex }));
+      const hex = '#' + [color.red, color.green, color.blue].map(c => Math.round(c * 255).toString(16).padStart(2, '0')).join('');
+      const nearest = lib.nearestColor(hex, names);
+      return nearest ? [new vscode.ColorPresentation(nearest.name)] : [];
     }),
   }));
 

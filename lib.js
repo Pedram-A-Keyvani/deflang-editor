@@ -2112,7 +2112,145 @@ function entryDescription(index, line) {
   return found.join('\n').trim();
 }
 
+// The arguments of a def line (`def TEXT in (COLOR as written)`), from the left: their names, and
+// whether each is given as written (the words themselves) instead of a value.
+function headerArguments(header) {
+  const rest = header.replace(/^\s*(def|machine)(\[[^\]]*\])?\s+/, '');
+  const found = [];
+  for (const m of rest.matchAll(/\(\s*([\p{Lu}][\p{Lu}\p{N}_]*)\s+as\s+written\s*\)|(?<![\p{L}\p{N}_])([\p{Lu}][\p{Lu}\p{N}_]*)(?![\p{L}\p{N}_])/gu))
+    found.push({ name: m[1] || m[2], written: !!m[1] });
+  return found;
+}
+
+// A word on LINE at COLUMN that is one whole argument of a phrase there (`green` of
+// `MESSAGE in green`): { hit, name, written, word, start, end, keywords, parts }; the closest
+// phrase first, or null.
+function argumentAt(line, column, indexes, order) {
+  const word = wordAt(line, column);
+  if (!word || maskStrings(line)[column] === '\u0001') return null;
+  const start = word.start, end = word.start + word.text.length;
+  let best = null;
+  const trim = ([from, to]) => {
+    const text = line.slice(from, to);
+    return [from + text.length - text.trimStart().length, to - (text.length - text.trimEnd().length)];
+  };
+  for (const { start: phraseStart } of allPhrases(line, indexes)) {
+    const hit = findDefinitions(line, phraseStart, indexes)[0];
+    const structure = hit && structureAt(line, phraseStart, indexes, order);
+    if (!structure) continue;
+    const parts = structure.parts.map(trim).sort((a, b) => a[0] - b[0]);
+    const names = headerArguments(hit.text || '');
+    if (parts.length !== names.length) continue;
+    const at = parts.findIndex(([from, to]) => from === start && to === end);
+    if (at < 0) continue;
+    const span = structure.keywords[structure.keywords.length - 1][1] - structure.keywords[0][0];
+    if (!best || span < best.span)
+      best = { hit, ...names[at], word: word.text, start, end, keywords: structure.keywords, parts: structure.parts, span };
+  }
+  return best;
+}
+
+// ---- colours: a word the editor can tell is a color gets a swatch before it
+// the terminal's colors, as VS Code's terminal shows them, by their codes (30-37 for text, 40-47
+// behind it, 90-97 and 100-107 bright)
+const TERMINAL_COLORS = ['#000000', '#cd3131', '#0dbc79', '#e5e510', '#2472c8', '#bc3fbc', '#11a8cd', '#e5e5e5'];
+const BRIGHT_COLORS = ['#666666', '#f14c4c', '#23d18b', '#f5f543', '#3b8eea', '#d670d6', '#29b8db', '#e5e5e5'];
+// colors known by their name alone
+const COLOR_NAMES = {
+  black: '#000000', white: '#ffffff', red: '#ff0000', green: '#008000', blue: '#0000ff', yellow: '#ffff00',
+  cyan: '#00ffff', magenta: '#ff00ff', gray: '#808080', grey: '#808080', orange: '#ffa500', purple: '#800080',
+  pink: '#ffc0cb', brown: '#a52a2a', navy: '#000080', teal: '#008080', olive: '#808000', maroon: '#800000',
+  lime: '#00ff00', silver: '#c0c0c0', gold: '#ffd700', violet: '#ee82ee', indigo: '#4b0082',
+};
+const isColorTable = name => /colou?rs?\b|backgrounds?\b/i.test(name);
+// what a code (`"32"`, `";107"`, `"#0dbc79"`) shows: a hex color, or null
+function colorOfCode(code) {
+  if (/^#[0-9a-f]{6}$/i.test(code)) return code.toLowerCase();
+  const numbers = code.match(/\d+/g);
+  if (!numbers) return null;
+  const n = Number(numbers[numbers.length - 1]);
+  if (n >= 30 && n <= 37) return TERMINAL_COLORS[n - 30];
+  if (n >= 40 && n <= 47) return TERMINAL_COLORS[n - 40];
+  if (n >= 90 && n <= 97) return BRIGHT_COLORS[n - 90];
+  if (n >= 100 && n <= 107) return BRIGHT_COLORS[n - 100];
+  return null;
+}
+// The entries of color tables in the files: `self["colors"]["green"] is "32"`, as
+// [{ table, name, code, color, file, line, start, end }] (start/end: the name inside its quotes)
+function colorEntries(indexes) {
+  const found = [];
+  for (const index of indexes) {
+    index.lines.forEach((text, line) => {
+      for (const m of text.matchAll(/\[\s*"([^"]+)"\s*\]\s*\[\s*"([\p{L}][\p{L}\p{N} _-]*)"\s*\](?:\s+is\s+"([^"]*)")?/gu)) {
+        if (!isColorTable(m[1])) continue;
+        const start = m.index + m[0].indexOf('"' + m[2] + '"', m[0].indexOf(']')) + 1;
+        const color = m[3] !== undefined ? colorOfCode(m[3]) : null;
+        found.push({ table: m[1], name: m[2], code: m[3], color: color || COLOR_NAMES[m[2].toLowerCase()] || null,
+          file: index.file, line, start, end: start + m[2].length });
+      }
+    });
+  }
+  return found;
+}
+// The color NAME shows, given to an argument called ARGUMENT (COLOR, BACKGROUND): its code in a
+// table of the same kind when there is one, else the color of its name; null when it is not a color.
+function colorNamed(name, argument, entries) {
+  const behind = /background/i.test(argument);
+  const same = entries.filter(e => e.name === name && e.color && /background/i.test(e.table) === behind && e.code !== undefined);
+  if (same.length) return same[0];
+  const any = entries.find(e => e.name === name && e.color && e.code !== undefined);
+  if (any) return any;
+  const plain = COLOR_NAMES[name.toLowerCase()];
+  return plain ? { name, color: plain } : null;
+}
+// A hex color (#rgb, #rgba, #rrggbb, #rrggbbaa) as #rrggbb and its alpha (0-1), or null
+function hexColor(text) {
+  if (!/^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(text)) return null;
+  let digits = text.slice(1).toLowerCase();
+  if (digits.length <= 4) digits = [...digits].map(d => d + d).join('');
+  return { color: '#' + digits.slice(0, 6), alpha: digits.length === 8 ? parseInt(digits.slice(6), 16) / 255 : 1 };
+}
+// Every word of a file that is a color, as [{ line, start, end, name, color, alpha, code }]: hex
+// colors (`"#0dbc79"`, also in a view's HTML and CSS), the names of color tables, and the words
+// given as written to an argument called COLOR or BACKGROUND.
+function colorsIn(index, indexes, order) {
+  const entries = colorEntries(indexes);
+  const found = entries.filter(e => e.file === index.file && e.color).map(e => ({ ...e }));
+  index.lines.forEach((text, line) => {
+    if (isComment(index, line)) return;
+    for (const m of text.matchAll(/(?<![\p{L}\p{N}_&#])#[0-9a-fA-F]{3,8}(?![\p{L}\p{N}_])/gu)) {
+      const hex = hexColor(m[0]);
+      if (hex) found.push({ line, start: m.index, end: m.index + m[0].length, name: m[0], ...hex, hex: true });
+    }
+  });
+  index.lines.forEach((text, line) => {
+    if (isComment(index, line) || index.pythonLines.has(line) || index.htmlLines.has(line) || /^\s*(def|machine)\s/.test(text)) return;
+    for (const m of text.matchAll(/[\p{L}][\p{L}\p{N}_]*/gu)) {
+      if (!COLOR_NAMES[m[0].toLowerCase()] && !entries.some(e => e.name === m[0])) continue;
+      if (found.some(f => f.line === line && f.start <= m.index && m.index < f.end)) continue;
+      const argument = argumentAt(text, m.index, indexes, order);
+      if (!argument || !argument.written || !/colou?r|background/i.test(argument.name)) continue;
+      const color = colorNamed(m[0], argument.name, entries);
+      if (color) found.push({ line, start: m.index, end: m.index + m[0].length, name: m[0], color: color.color, code: color.code });
+    }
+  });
+  return found;
+}
+// The name of the color nearest to HEX among NAMES (a list of { name, color })
+function nearestColor(hex, names) {
+  const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const [r, g, b] = rgb(hex);
+  let best = null;
+  for (const c of names) {
+    const [x, y, z] = rgb(c.color);
+    const d = (r - x) ** 2 + (g - y) ** 2 + (b - z) ** 2;
+    if (!best || d < best.d) best = { ...c, d };
+  }
+  return best;
+}
+
 module.exports = {
+  headerArguments, argumentAt, hexColor, colorOfCode, colorEntries, colorNamed, colorsIn, nearestColor, COLOR_NAMES,
   missingPackages,
   entryWordAt, entryDescription,
   compilerLibraryFolders, parseWords, keepSeen, compilerFor, parseReading, readingAt,
