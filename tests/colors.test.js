@@ -63,3 +63,17 @@ text is "&#123; #include #12345 #abcdefg"`);
   const found = lib.colorsIn(hex, [hex], new Map()).map(c => `${c.line}|${c.name}|${c.color}|${c.alpha.toFixed(2)}`);
   assert.deepStrictEqual(found, ['1|#0dbc79|#0dbc79|1.00', '2|#fff8|#ffffff|0.53']);
 });
+test('a word is a whole argument up to the next phrase, however the line is grouped', () => {
+  const t = lib.indexText('/nowhere/c.def', `def TEXT in (COLOR as written)
+    TEXT
+
+def ACTION when QUESTION
+    ACTION
+
+say "hi" in green when 1 > 0
+say "hi" in light green`);
+  // no order: the editor cannot tell which phrase binds looser
+  const at = (n, w) => lib.argumentAt(t.lines[n], t.lines[n].indexOf(w), [t], new Map());
+  assert.strictEqual(at(6, 'green').name, 'COLOR');
+  assert.strictEqual(at(7, 'green'), null); // two words: `light green` is the argument
+});

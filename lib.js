@@ -2141,7 +2141,15 @@ function argumentAt(line, column, indexes, order) {
     const parts = structure.parts.map(trim).sort((a, b) => a[0] - b[0]);
     const names = headerArguments(hit.text || '');
     if (parts.length !== names.length) continue;
-    const at = parts.findIndex(([from, to]) => from === start && to === end);
+    // the word is the whole argument, or all of it up to another phrase's words (`green` of
+    // `in green when AMOUNT > 0`, however the editor guesses which binds looser)
+    const others = allPhrases(line, indexes).filter(p => p.start !== phraseStart && !structure.keywords.some(([s, e]) => p.start < e && s < p.end));
+    const alone = ([from, to]) => {
+      const cuts = others.filter(p => from <= p.start && p.end <= to);
+      const before = cuts.filter(p => p.end <= start).map(p => p.end), after = cuts.filter(p => p.start >= end).map(p => p.start);
+      return !line.slice(Math.max(from, ...before), start).trim() && !line.slice(end, Math.min(to, ...after)).trim();
+    };
+    const at = parts.findIndex(([from, to]) => from <= start && end <= to && alone([from, to]));
     if (at < 0) continue;
     const span = structure.keywords[structure.keywords.length - 1][1] - structure.keywords[0][0];
     if (!best || span < best.span)
